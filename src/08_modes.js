@@ -23,6 +23,10 @@ const BB={cat:'seating',sort:'low',afford:false,placing:null,tool:'room',drag:nu
   const price=p.moving||p.inv?0:d.p;
   el.innerHTML=`${turnsOf(d)?`<button class="btn" data-p="rot" data-tip="place:turn">${SVG.rot} Turn</button>`:''}${d.cols?`<button class="btn" data-p="col"><span class="sw" style="width:20px;height:20px;background:${d.cols[p.variant]}"></span> Color</button>`:''}<button class="btn" data-p="x">Cancel</button><button class="btn ${ok?'good':'off'}" data-p="ok" ${ok?'':'aria-disabled="true"'}>${p.moving?'Move here':p.inv?(d.wall?'Hang it':'Put it here'):'Buy '+money(price)}</button>`;
   el.classList.remove('hidden');el.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p;sfx('click');if(a==='rot'){p.rot=nextRot(d,p.rot);}if(a==='col'){p.variant=(p.variant+1)%d.cols.length;}if(a==='x'){this.cancel();return;}if(a==='ok'){this.confirm();return;}this.renderPlaceBar();};UI.layout();},
+ // walls are drawn standing up, raised by their height, so the Door, Window and Remove tools pick the wall whose
+ // drawing is under the finger (the frontmost one), not the floor tile below it
+ wallTool(){return this.tool==='door'||this.tool==='window'||this.tool==='remove';},
+ pickTile(w){const tx=Math.floor(w.x/T),ty=Math.floor(w.y/T);if(this.wallTool()){const p=wallPick(w.x,w.y);if(p)return p;}return[tx,ty];},
  ghostTo(tx,ty){const p=this.placing;if(!p)return;const d=defFor(p.type,p.rot);
   if(d.wall){if(!(W.wt[I(clamp(tx,0,MW-1),clamp(ty,0,MHA-1))]===1)&&isWall(tx,ty+1))ty++;p.x=tx;p.y=ty;}else{p.x=tx-Math.floor((d.w-1)/2);p.y=ty-Math.floor((d.h-1)/2);}this.renderPlaceBar();},
  onGhost(tx,ty){const p=this.placing;if(!p)return false;const d=defFor(p.type,p.rot);return tx>=p.x-1&&tx<=p.x+d.w&&ty>=p.y-1&&ty<=p.y+d.h;},
@@ -121,9 +125,9 @@ const BB={cat:'seating',sort:'low',afford:false,placing:null,tool:'room',drag:nu
    if(d.acts&&!d.wall&&!d.rug){b.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<d.w;i++)b.fillRect((p.x+i)*T+5,(p.y+d.h)*T+5,6,6);}}
   if(this.prevIn){b.fillStyle='rgba(255,230,150,.38)';for(const[x,y]of this.prevIn)if(inLot(x,y))b.fillRect(x*T,y*T,T,T);}
   if(this.prev&&this.tool==='room'){for(const[x,y]of this.prev){b.fillStyle=this.prevCross||this.roomBlocked(x,y)?'rgba(230,70,60,.6)':'rgba(90,70,85,.6)';if(inMap(x,y))b.fillRect(x*T,y*T,T,T);}}
-  else if(this.prev){const t=this.tool;b.fillStyle=t==='remove'?'rgba(230,70,60,.45)':t==='floor'?'rgba(255,230,150,.35)':t==='wall'?'rgba(90,70,85,.55)':'rgba(120,180,255,.45)';for(const[x,y]of this.prev)if(inLot(x,y))b.fillRect(x*T,y*T,T,T);}
+  else if(this.prev){const t=this.tool;b.fillStyle=t==='remove'?'rgba(230,70,60,.45)':t==='floor'?'rgba(255,230,150,.35)':t==='wall'?'rgba(90,70,85,.55)':'rgba(120,180,255,.45)';for(const[x,y]of this.prev)if(inLot(x,y)){const h=this.wallTool()?wallLift(x,y):0;b.fillRect(x*T,y*T-h,T,T+h);}}
   // mouse hover in build mode: mark the tile a click or drag would start on
-  else if(G.mode==='build'&&this.hov&&inLot(this.hov[0],this.hov[1])){const[x,y]=this.hov;b.fillStyle='rgba(255,255,255,.22)';b.fillRect(x*T,y*T,T,T);b.fillStyle='rgba(255,255,255,.7)';b.fillRect(x*T,y*T,T,1);b.fillRect(x*T,y*T+T-1,T,1);b.fillRect(x*T,y*T,1,T);b.fillRect(x*T+T-1,y*T,1,T);}}
+  else if(G.mode==='build'&&this.hov&&inLot(this.hov[0],this.hov[1])){const[x,hy]=this.hov,h=this.wallTool()?wallLift(x,hy):0,y=hy*T-h,H=T+h;b.fillStyle='rgba(255,255,255,.22)';b.fillRect(x*T,y,T,H);b.fillStyle='rgba(255,255,255,.7)';b.fillRect(x*T,y,T,1);b.fillRect(x*T,y+H-1,T,1);b.fillRect(x*T,y,1,H);b.fillRect(x*T+T-1,y,1,H);}}
 };
 
 // ---------- input ----------
@@ -160,7 +164,7 @@ function initInput(){const c=R.cv;
   try{c.setPointerCapture(e.pointerId);}catch(_){}AU.init();IN.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   clearTimeout(IN.lp);if(IN.ptrs.size===1){IN.sx=e.clientX;IN.sy=e.clientY;IN.downAt=performance.now();IN.pan=false;IN.cx=R.camX;IN.cy=R.camY;IN.mode=null;R.zt=null;
    const w=screenToWorld(e.clientX,e.clientY),tx=Math.floor(w.x/T),ty=Math.floor(w.y/T);
-   if(G.mode==='build'&&!UI.modalOpen()&&BB.tool!=='ext'){IN.mode='tool';BB.down(tx,ty);}else if(G.mode==='buy'&&BB.placing&&BB.onGhost(tx,ty))IN.mode='ghost';
+   if(G.mode==='build'&&!UI.modalOpen()&&BB.tool!=='ext'){IN.mode='tool';BB.down(...BB.pickTile(w));}else if(G.mode==='buy'&&BB.placing&&BB.onGhost(tx,ty))IN.mode='ghost';
    else if(!UI.modalOpen()&&!UI.welcomeOn&&!(G.mode==='buy'&&BB.placing)){const px=e.clientX,py=e.clientY;IN.lp=setTimeout(()=>{if(IN.ptrs.size!==1||IN.pan||IN.mode)return;const w2=screenToWorld(px,py),d=worldTip(w2.x,w2.y);if(d&&TIP.showAt(d,px,py)){IN.mode='tip';UI.ctxClose();try{navigator.vibrate&&navigator.vibrate(8);}catch(_){}}},450);}}
   else if(IN.ptrs.size===2){const[a,b]=[...IN.ptrs.values()];if(IN.mode==='tool')BB.cancelDrag();if(IN.mode==='tip')TIP.hide();IN.mode='pinch';IN.pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:R.Z,mx:(a.x+b.x)/2,my:(a.y+b.y)/2};}});
  c.addEventListener('pointermove',e=>{
@@ -171,7 +175,7 @@ function initInput(){const c=R.cv;
   if(IN.mode==='pinch'&&IN.ptrs.size>=2){const[a,b]=[...IN.ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;R.camX-=(mx-IN.pinch.mx)*R.dpr/R.Z;R.camY-=(my-IN.pinch.my)*R.dpr/R.Z;IN.pinch.mx=mx;IN.pinch.my=my;
    const zw=IN.pinch.z*d/IN.pinch.d;if(zw<R.Zmin*.72&&G.mode==='live'&&G.started&&!UI.welcomeOn){IN.ptrs.clear();IN.mode=null;IN.pinch=null;TV.open('browse');return;}setZoom(zw,mx*R.dpr,my*R.dpr);clampCam();return;}
   if(IN.ptrs.size!==1)return;const w=screenToWorld(e.clientX,e.clientY),tx=Math.floor(w.x/T),ty=Math.floor(w.y/T);
-  if(IN.mode==='tool'){BB.move(tx,ty);return;}if(IN.mode==='ghost'){BB.ghostTo(tx,ty);return;}if(IN.mode==='tip')return;
+  if(IN.mode==='tool'){BB.move(...BB.pickTile(w));return;}if(IN.mode==='ghost'){BB.ghostTo(tx,ty);return;}if(IN.mode==='tip')return;
   const dx=e.clientX-IN.sx,dy=e.clientY-IN.sy;if(!IN.pan&&Math.hypot(dx,dy)>8){IN.pan=true;clearTimeout(IN.lp);UI.ctxClose();}
   if(IN.pan){R.camX=IN.cx-dx*R.dpr/R.Z;R.camY=IN.cy-dy*R.dpr/R.Z;clampCam();}});
  const up=e=>{

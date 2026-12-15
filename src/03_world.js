@@ -164,6 +164,13 @@ function freeTile(x,y){return inMap(x,y)&&!W.block[I(x,y)];}
 function nearestFree(x,y){if(freeTile(x,y))return[x,y];for(let r=1;r<8;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;if(freeTile(x+dx,y+dy))return[x+dx,y+dy];}return[x,y];}
 
 // ---------- objects ----------
+// how far up a wall tile is drawn (its height right now), and which wall's drawing covers a point on the lot:
+// a side wall shows as its raised top, a back wall as its face, so try the tiles below the point, front first
+function wallLift(x,y){return inMap(x,y)&&W.wt[I(x,y)]?(wallTall(I(x,y))?HT:HL):0;}
+function wallPick(wx,wy){const x=Math.floor(wx/T),y0=Math.floor(wy/T);
+ for(let y=y0+2;y>=y0;y--){if(!inMap(x,y)||!W.wt[I(x,y)])continue;const H=wallLift(x,y),n=isWall(x,y-1),s=isWall(x,y+1),e=isWall(x+1,y),w=isWall(x-1,y);
+  const top=y*T-H,bot=(n||s)&&!(e||w)?(s?y*T+T-H:y*T+T):e||w?y*T+10:y*T+T;if(wy>=top&&wy<bot)return[x,y];}
+ return null;}
 function addObject(type,x,y,opt){opt=opt||{};const def=defFor(type,opt.rot);if(!def)return null;
  const o={id:opt.id||uid('o'),type,def,x,y,rot:opt.rot||0,variant:opt.variant||0,state:opt.state||{},users:{},price:opt.price!=null?opt.price:def.p,bought:opt.bought||0};
  G.objects.push(o);return o;}

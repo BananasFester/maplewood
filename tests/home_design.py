@@ -45,6 +45,18 @@ async def main():
         print('pay', r)
         assert r['tech'].endswith('/200')
 
+        # 2b. doors go where the wall is drawn: tap the raised top of a side wall and the face of a back wall
+        await ev("UI.setMode('build');BB.tool='door';BB.renderBuild();setWalls('cut');window._z0=R.Z;setZoom(R.Z*1.6);true")
+        got = {}
+        for name, (x, y), (wx, wy) in [('side', (12, 7), (12*16+8, 7*16-14)), ('back', (15, 9), (15*16+8, 9*16-6))]:
+            await ev(f"centerOn({x}*T+8,{y}*T+8);true"); await pg.wait_for_timeout(200)
+            sp = await ev(f"(()=>{{const s=worldToScreen({wx},{wy});return [s.x/R.dpr,s.y/R.dpr];}})()")
+            await pg.touchscreen.tap(sp[0], sp[1]); await pg.wait_for_timeout(250)
+            got[name] = await ev(f"W.wt[I({x},{y})]")
+        print('doors where tapped', got)
+        assert got == {'side': 2, 'back': 2}
+        await ev("UI.setMode('live');setZoom(window._z0);true")
+
         # 3. the showroom: placement rules for curtains, wall art and hanging lights
         bad = await ev(SHOWROOM)
         print('showroom misses', bad)
