@@ -19,6 +19,12 @@ generated town. It runs as a single self-contained web page.
   four steps (Master Chef, Rock Star, Soulmate, Dream Home and more). The Story tab remembers the
   moments that matter: first kisses, weddings, promotions, a first painting, the Golden Carp. Talk
   with neighbors to learn what they love, and big moments leave keepsakes to hang at home.
+- **A family that grows.** Everyone goes from baby to child, teen, adult and elder, with a birthday
+  and a new trait at each step. Couples can try for a baby, or anyone grown can adopt a baby, child
+  or teen. Babies sleep in a crib and need feeding, changing, rocking and play. Kids and teens take
+  the bus to school on weekdays, do homework and bring home grades. After a long life an elder passes
+  away peacefully, and a memorial portrait joins the keepsakes. Aging can be set to Normal, Long or
+  Off in the menu.
 - **Build and buy.** Drag out rooms, add doors and windows, paint floors and walls, and furnish
   from a catalog. Most furniture turns to face any way. A front door gets a stone path to the
   sidewalk. The house button switches between walls down, cutaway (walls up except in front of
@@ -82,6 +88,7 @@ src/            the game, concatenated in order into one page by build.sh
   03c_folk.js     the townspeople, their daily lives, town news and the Gazette
   04_sim.js       sims: needs, actions, queues, pathfinding, moods, trips away
   04b_story.js    personality, lifelong dreams, life stories, getting to know people, keepsakes
+  04c_life.js     life stages, birthdays, babies, school, growing old
   05_game.js      time, bills, seasons, saves, starting a household
   06_render.js    lot renderer and camera
   06b_gl.js       WebGL pass that smooths the pixel art

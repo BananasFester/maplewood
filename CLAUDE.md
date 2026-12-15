@@ -49,6 +49,16 @@ together and the rules that keep it working.
   every `wishEvent` adds one, and `bump` adds the rest. Keepsakes (`def.keep`) are never sold: they go
   to `G.inv` as `{kind:'keep', type, memo}`, and `stowObject` puts paintings and keepsakes back there
   when they come off the lot, including when the household moves.
+- Life stages live in `04c_life.js`: baby, child, teen, adult, elder. Household members have `s.age`
+  (`{st, d}`, days in the stage) and the stage also sits in `s.app.st` (unset for adults) so sprites and
+  create-a-sim see it. Read it through `stageOf(s)` (`isBaby`, `isYoung`, `isGrown`, `schoolAge`); townsfolk
+  and older saves read as adults. `ageTick` runs each hour (birthdays by day, a peaceful passing at night for
+  elders, never the last grown-up), and `G.settings.aging` ('normal', 'long', 'off') scales it. Babies stay in a
+  crib (`def.crib`, `babyTick`) and the family cares for them (`CARE`, `careAct`, picked by free will in
+  `babyChores`). Kids go to school on weekdays (`schoolTick`, away kind 'school', `s.school.perf` for grades)
+  and do homework. `ageOK(s, act)` says what each age can do and `socialOK(a, b, key)` which socials fit
+  (no romance with or between kids or family). `parents` links families (`isFamily`, `famLabel`). Someone
+  who passes away keeps role 'gone' so their story stays. The household holds at most `HH_MAX` (8).
 - The townspeople live in `03c_folk.js`. Each `'private'` lot has a family (`lotFolk`), made from the lot
   seed (never `genTown`'s RNG), with ids like `fL12.0`. They are light records until they show up (a walker,
   a visit, a trip): `folkSim` makes them a `Sim` with role 'neighbor' and `p.folk` set. Only people the

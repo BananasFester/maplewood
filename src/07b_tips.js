@@ -19,7 +19,7 @@ const MOOD_DESC={hungry:'Hunger is low. Eat something soon.',starving:'Hunger is
  jamming:'Played music and found the groove.',cheerful:'Cheerful trait: always a little happier.',sunshine:'Lifetime reward: a sunny outlook on life.',cozyRain:'Enjoying the sound of rain from indoors.',
  firstSnow:'The first snow of the year!',party:'Went to a great party.',confident:'Practiced in the mirror and feels sure of themselves.',goodBook:'Read a good book.',harvest:'Brought in a big harvest.',
  crowd:'People loved their street performance.',repo:'Something was taken away for unpaid bills.',starry:'Gazed at the stars.',warm:'Warmed up by the wood stove.',
- fishing:'Spent a peaceful afternoon fishing at the lake.',bigCatch:'Landed a rare golden carp!',derby:'Competed in the fishing derby.',parkDay:'Enjoyed some fresh air at the park.',picnic:'Shared a meal with the whole neighborhood.',visited:'Spent time at a friend\'s house.',marketDay:'Sold goods at the farmers market.',
+ fishing:'Spent a peaceful afternoon fishing at the lake.',birthday:'Another year older, and the whole family remembered.',expecting:'A baby is on the way!',newBaby:'A new member of the family!',babyCrying:'The baby needs something. Tap the baby to help.',babyLove:'Cuddles, giggles and tiny fingers.',mourning:'Missing someone dearly. Time and family help.',proudParent:'Their kid brought home straight As.',missedBus:'Missed the school bus this morning.',bigCatch:'Landed a rare golden carp!',derby:'Competed in the fishing derby.',parkDay:'Enjoyed some fresh air at the park.',picnic:'Shared a meal with the whole neighborhood.',visited:'Spent time at a friend\'s house.',marketDay:'Sold goods at the farmers market.',
  lovesIt:'Did something they love. Their passions are in the Story tab.',hatesIt:'Did something they can\'t stand. Maybe let someone else do it.',favFood:'Ate their favorite food.',
  favSeason:'It\'s their favorite time of year.',favColor:'Dressed in their favorite color. Change their look to wear it.',dreamStep:'Took a step toward their lifelong dream.',dreamDone:'Their lifelong dream came true!'};
 const SKILL_INFO={cooking:'Better cooks make tastier meals and unlock new recipes. Train by cooking, reading cookbooks, or watching the cooking show on TV. Helps the Culinary career.',
@@ -45,6 +45,7 @@ const OBJ_DESC={bed_single:'A snug single bed. Sleep here to restore Energy.',be
  flowers:'Garden decoration.',bench:'A place to sit outside.',grill:'Cook burgers and more outdoors.',mailbox:'Bills arrive here each Monday. Pay within 3 days to avoid a late fee.',
  streetlamp:'Lights the street at night.',stairs:'Leads up to the second floor. People step on at the bottom and come out at the top upstairs.',painting:'A painting made in this house.',
  fish_spot:'Fish bite here. Skilled anglers catch rarer fish, and the Friday derby doubles the bites.',fountain:'Toss in a coin and make a wish. Costs $1, and it always feels nice.',snack_cart:'Hot dogs, pretzels and lemonade for $6. Good when hunger sneaks up outdoors.',
+ crib:'A safe, cozy place for a baby to sleep. Each baby needs their own.',photo_baby:'A keepsake: the first photo of a new member of the family.',memorial:'A keepsake in loving memory of someone who lived here.',
  photo_wedding:'A keepsake from a wedding day. Keepsakes are never sold. Put one away and it goes back to the inventory.',fish_mount:'A Golden Carp, mounted to remember the day it was caught.',trophy_dream:'Given when a lifelong dream comes true.'};
 const HUD_TIPS={clock:['sun','Clock and calendar','Each season lasts 7 days. Weather changes from day to day.'],
  'speed:0':['meh','Pause','Stops the clock. You can still give orders while paused.'],'speed:1':['walk','Normal speed','Time runs at the normal pace.'],
@@ -59,6 +60,7 @@ const HUD_TIPS={clock:['sun','Clock and calendar','Each season lasts 7 days. Wea
  'tool:wall':['wall','Walls','Drag along tile edges to build walls.'],'tool:door':['door','Door','Tap a straight wall to add a door.'],'tool:window':['window','Window','Tap a straight wall to add a window. Lets in daylight.'],
  'lv:1':['stairs','Upstairs','Look at the second floor. In Build mode, build rooms up here on top of the house, then add stairs from Buy mode to reach them.'],
  'lv:0':['home','Ground floor','Look at the ground floor again.'],
+ school:['book','School','Weekdays from 8 AM to 3 PM. Homework each evening and a happy mood at school raise grades.'],
  tripgo:['walk','Go there','Travel there with the family and play there yourself. Pick who goes, and the rest stay home.'],
  trip:['home','Go home','Everyone here heads home. The house is just as you left it.'],
  'tool:stairs':['stairs','Stairs','Stairs lead to the second floor. Build a room upstairs first, then place the stairs below it.'],
@@ -72,7 +74,7 @@ const spanLeft=m=>m>=60?Math.round(m/60)+' hr':Math.max(1,Math.ceil(m))+' min';
 function objStats(d){const o=[];if(d.energy)o.push('Energy '+'★'.repeat(Math.max(1,d.energy-9)));if(d.comfort)o.push('Comfort '+'★'.repeat(d.comfort));if(d.fun)o.push('Fun '+'★'.repeat(Math.round(d.fun/11)));if(d.decor)o.push('Decor +'+d.decor);return o;}
 function personTip(p){const ml=moodLevel(moodScore(p)),s=selSim();let st=ml.l;if(p.away)st=p.away.kind==='work'?'At work':'Away';else if(p.act&&p.act.id!=='wander')st+=' · '+p.act.label;
  const r=s&&s!==p?relPeek(s,p):null;const job=p.job?CAREERS[p.job.career].lv[p.job.level][0]:'';
- return{i:'people',t:p.name,s:st,b:(p.role==='household'?'Lives here.':p.visit?'Visiting.':'A neighbor.')+(r&&r.met?` ${s.first}: ${relLabel(r)}.`:r?` ${s.first} has not met them yet.`:''),u:p.traits.map(t=>TRAITS[t].l),x:[p.role==='household'?(job?'Works as '+job+'.':''):lifeLine(p),factsLine(p)].filter(Boolean).join(' ')};}
+ return{i:'people',t:p.name,s:st,b:(p.role==='household'?(isGrown(p)?'Lives here.':STAGE_L[stageOf(p)]+'. Lives here.'):p.visit?'Visiting.':'A neighbor.')+(r&&r.met?` ${s.first}: ${relLabel(r)}.`:r?` ${s.first} has not met them yet.`:''),u:p.traits.map(t=>TRAITS[t].l),x:[p.role==='household'?(job?'Works as '+job+'.':schoolAge(p)&&p.school?`At school, getting ${aOrAn(gradeOf(p.school.perf))} ${gradeOf(p.school.perf)}.`:''):lifeLine(p),s&&famLabel(s,p)?`${s.first}'s ${famLabel(s,p).toLowerCase()}.`:'',factsLine(p)].filter(Boolean).join(' ')};}
 // what the household knows about someone, for tooltips
 function factsLine(p){if(!p.likes)return'';if(p.role==='household')return bioOf(p);const f=knownFacts(p);return f.length?f.map(x=>factText(p,x)).join('. ')+'.':'Chat with them to learn what they love.';}
 function tipData(key){const ix=key.indexOf(':'),k=ix<0?key:key.slice(0,ix),a=ix<0?'':key.slice(ix+1),s=selSim();

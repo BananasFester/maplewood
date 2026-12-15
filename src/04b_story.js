@@ -59,6 +59,9 @@ const DREAMS={
  athlete:{l:'Picture of Health',w:'being the picture of health',ic:'fitness',trait:['athletic'],d:'Strong body, sunny mood.',steps:[
   ['Reach Fitness level 3',s=>s.level('fitness')>=3],['Have 10 good workouts',s=>nst(s,'workout')>=10,s=>[nst(s,'workout'),10]],
   ['Reach Fitness level 7',s=>s.level('fitness')>=7],['Reach Fitness level 10',s=>s.level('fitness')>=10]]},
+ student:{l:'Top of the Class',w:'getting top grades',ic:'book',trait:[],kid:1,d:'Homework done, hand up, straight As.',steps:[
+  ['Do homework 3 times',s=>nst(s,'homework')>=3,s=>[nst(s,'homework'),3]],['Get a B at school',s=>!!s.school&&s.school.perf>=60],
+  ['Reach Logic level 3',s=>s.level('logic')>=3],['Get an A at school',s=>!!s.school&&s.school.perf>=80]]},
  renaissance:{l:'Jack of All Trades',w:'being good at everything',ic:'star',trait:['genius','bookworm'],d:'Why pick one thing when there are eight?',steps:[
   ['Three skills at level 3',s=>skillsAt(s,3)>=3,s=>[skillsAt(s,3),3]],['Five skills at level 3',s=>skillsAt(s,3)>=5,s=>[skillsAt(s,3),5]],
   ['Three skills at level 6',s=>skillsAt(s,6)>=3,s=>[skillsAt(s,6),3]],['Master a skill',s=>skillsAt(s,10)>=1]]},
@@ -70,7 +73,9 @@ const fishKinds=s=>Object.keys((s.stats&&s.stats.fishKinds)||{}).length;
 
 // ---------- making a personality ----------
 function strSeed(str){let h=2166136261;for(const ch of String(str)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
-function dreamFor(traits,r){r=r||rnd;const fit=DREAM_IDS.filter(k=>DREAMS[k].trait.some(t=>traits.includes(t)));const L=fit.length?fit:DREAM_IDS;return L[Math.floor(r()*L.length)];}
+// grown-up dreams (the list a neighbor's dream is drawn from, so it stays the same every game) and the one for kids
+const ADULT_DREAMS=DREAM_IDS.filter(k=>!DREAMS[k].kid);
+function dreamFor(traits,r){r=r||rnd;const fit=ADULT_DREAMS.filter(k=>DREAMS[k].trait.some(t=>traits.includes(t)));const L=fit.length?fit:ADULT_DREAMS;return L[Math.floor(r()*L.length)];}
 function makeLikes(traits,r){r=r||rnd;const pk=a=>a[Math.floor(r()*a.length)],loves=[];
  const fit=PASSION_IDS.filter(k=>PASSIONS[k].trait.some(t=>traits.includes(t)));
  while(loves.length<2&&fit.length){const k=fit.splice(Math.floor(r()*fit.length),1)[0];loves.push(k);}
@@ -84,6 +89,7 @@ function ensurePersona(s){const r=mulberry(strSeed(s.first+' '+s.last+(s.role===
  const hart=s.role==='household'&&SAMPLE.find(x=>x.first===s.first&&x.last===s.last);
  if(!s.likes||!s.likes.loves)s.likes=hart?JSON.parse(JSON.stringify(hart.likes)):makeLikes(s.traits,r);
  if(!s.dream||!DREAMS[s.dream.id])s.dream=hart?Object.assign({},hart.dream):{id:dreamFor(s.traits,r),step:0};
+ if(isYoung(s)&&s.role==='household'&&!DREAMS[s.dream.id].kid)s.dream={id:'student',step:0};else if(!isYoung(s)&&DREAMS[s.dream.id].kid)s.dream={id:dreamFor(s.traits,r),step:0};
  if(!Array.isArray(s.story))s.story=[];if(!Array.isArray(s.known))s.known=[];}
 // +1 when they love doing this, -1 when they can't stand it, 0 otherwise
 function passionFor(s,actId){const L=s.likes;if(!L||!actId)return 0;if(L.loves.some(k=>PASSIONS[k].acts.includes(actId)))return 1;if(L.hate&&PASSIONS[L.hate].acts.includes(actId))return -1;return 0;}

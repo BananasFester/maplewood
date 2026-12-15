@@ -186,10 +186,11 @@ function drawSim(b,s){let pose=s.anim.pose;if(pose==='walk'&&!s.path&&!(s.act&&s
  if(s.carry&&(pose==='walk'||pose==='idle')&&s.role)pose=pose;const f=simFrame(s,pose),face=simFace(s);const spr=simSprite(s,s.dir,pose,f,face);
  if(pose==='sleep'||pose==='bath'||pose==='lieAwake'){b.drawImage(spr,Math.round(s.x)-9,Math.round(s.y)-16);return;}
  // in the shower only the head and raised hands are drawn; the body is a soft blur of skin and steam
- if(pose==='shower'){const x=Math.round(s.x),y=Math.round(s.y),A=s._cols||simColors(s.app);b.drawImage(spr,0,0,18,13,x-9,y-28,18,13);
+ if(pose==='shower'){const x=Math.round(s.x),y=Math.round(s.y),A=s._cols||simColors(s.app);b.drawImage(spr,0,0,18,13,x-9,y-(spr.height-2),18,13);
   const cs=[A.sk,A.skL,A.skD,mix(A.sk,'#ffffff',.45),'#dfeef3'],tt=Math.floor(R.t*3);
   for(let yy=0;yy<8;yy++)for(let xx=0;xx<6;xx++){if((yy===7&&(xx===0||xx===5)))continue;b.fillStyle=cs[(hash(xx,yy,tt)*cs.length)|0];b.fillRect(x-6+xx*2,y-15+yy*2,2,2);}return;}
- b.drawImage(spr,Math.round(s.x)-9,Math.round(s.y)-28);
+ if(s.app.st==='baby'){b.drawImage(spr,Math.round(s.x)-9,Math.round(s.y)-14);return;}
+ b.drawImage(spr,Math.round(s.x)-9,Math.round(s.y)-(spr.height-2));
  if(pose==='toilet'){const A=s._cols||simColors(s.app),cs=[A.sk,A.t,A.b,'#ffffff',A.tD],tt=Math.floor(R.t*5),x0=Math.round(s.x)-6,y0=Math.round(s.y)-13;for(let yy=0;yy<4;yy++)for(let xx=0;xx<6;xx++){b.fillStyle=cs[(hash(xx,yy,tt)*cs.length)|0];b.fillRect(x0+xx*2,y0+yy*2,2,2);}}
  if(s.carry){_g=b;const x=Math.round(s.x),y=Math.round(s.y)-11;if(s.dir!=='up'){F('#2a1f2d',x-5,y,10,1);F('#ffffff',x-4,y-1,8,1);F(s.carry==='plate'?'#e8b25c':'#c9b99a',x-2,y-2,4,1);}}}
 function drawParts(b,Lv){_g=b;Lv=Lv||0;for(const p of PARTS){if(lvAtY(p.y+20)!==Lv)continue;const a=clamp(p.life/p.max,0,1),x=Math.round(p.x),y=Math.round(p.y);

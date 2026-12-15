@@ -1,6 +1,6 @@
 // ================= GAME: state, time, work, visitors, weather, wishes, saving =================
 const G={time:0,speed:1,money:0,people:[],sel:null,rels:{},objects:[],items:[],inv:[],produce:{},bills:null,timers:[],cars:[],
- season:2,seasonStart:2,weather:'clear',mode:'live',freeWill:'full',paused:false,day:0,settings:{music:true,sfx:true,smooth:true},stats:{},party:null,started:false,lot:'cottage',fresh:false,tut:{done:{}},town:{seed:2611},home:null,fish:{},ext:defaultExt()};
+ season:2,seasonStart:2,weather:'clear',mode:'live',freeWill:'full',paused:false,day:0,settings:{music:true,sfx:true,smooth:true,aging:'normal'},stats:{},party:null,started:false,lot:'cottage',fresh:false,tut:{done:{}},town:{seed:2611},home:null,fish:{},ext:defaultExt()};
 function pay(n,s){if(!n)return;G.money-=n;if(s&&s.onLot&&n>=3)fxText(s.x,s.y-30,'-'+money(n),'#ffb3a8');UI.dirty=true;}
 function earn(n,s){if(!n)return;G.money+=n;if(s&&s.onLot)fxText(s.x,s.y-30,'+'+money(n),'#9fe870');sfx('cash');UI.dirty=true;for(const p of household())wishCheck(p);}
 
@@ -16,7 +16,7 @@ function minuteTick(m){
  if(d!==G.day){G.day=d;newDay(d);}
  if(mm===0)hourTick(h,d);
  for(const s of G.people)if(s.onLot||s.away)refreshMoodlets(s);
- syncObjectStates();plantsTick();workSchedule(m);timersTick(m);
+ syncObjectStates();plantsTick();workSchedule(m);schoolTick(m);timersTick(m);
  if(m%10===0){spawnTick(m);tripTick();}
  if(m%20===0)for(const s of household()){wishCheck(s);dreamCheck(s);}
  if(G.bills&&G.time>=G.bills.due){const late=Math.round(G.bills.amount*1.1);if(G.money>=late){G.money-=late;toast(`Bills were paid late with a 10% fee: ${money(late)}`,'coin');G.bills=null;UI.dirty=true;}else repo();}
@@ -27,6 +27,7 @@ function syncObjectStates(){
   if(!live)continue;if(a.obj)a.obj._busy=(a.obj._busy||0)+1;if(st.obj)st.obj._busy=(st.obj._busy||0)+1;}
 }
 function hourTick(h,d){
+ ageTick(h);pregTick();
  if(TOWN)for(const e of eventsOn(wday(G.time))){const p=TOWN.pois.find(q=>q.kind===e.poi);if(!p)continue;const go=G.mode==='live'&&!G.fresh?()=>TV.showPoi(e.poi):null;
   if(h===8&&e.from>8)toast(`Today: ${e.l} at ${p.name}, ${hr12(e.from)} to ${hr12(e.to)}.${go?' Tap to see it on the map.':''}`,'star',go);
   if(h===e.from){if(G.trip&&G.trip.kind===e.poi){toast(`The ${e.l.toLowerCase()} is starting right here!`,'star');for(const s of household())if(s.onLot&&!s.away){addMood(s,e.bonus.mood||'picnic');wishEvent(s,'event');remember(s,`Went to the ${e.l.toLowerCase()} for the first time`,'star','ev:'+e.id);}}
@@ -157,10 +158,15 @@ const WISH_T={
  tips:{gen:s=>s.level('guitar')>=3?{txt:'Earn $40 busking',pts:450}:null,ev:'tips'},
  call:{gen:()=>({txt:'Catch up with a friend on the phone',pts:200}),ev:'call'},
  cozy:{gen:()=>W.rooms.some(r=>roomCozy(r))?null:{txt:'Decorate a room until it feels cozy',pts:450},chk:s=>s.moodlets.some(m=>m.id==='cozy')},
+ homework:{gen:s=>schoolAge(s)&&s.school&&!s.school.hw?{txt:'Finish my homework',pts:200}:null,ev:'homework'},
+ grade:{gen:s=>schoolAge(s)&&s.school&&s.school.perf<80?{txt:'Get an A at school',pts:600}:null,chk:s=>!!s.school&&s.school.perf>=80},
+ baby:{gen:s=>stageOf(s)==='adult'&&partnerOf(s)&&household().length<HH_MAX&&!household().some(p=>isBaby(p))?{txt:'Grow the family',pts:800}:null,ev:'baby'},
  fish:{gen:()=>({txt:'Go fishing at the lake',pts:300}),ev:'fish'},outing:{gen:()=>({txt:'Spend time somewhere in town',pts:250}),ev:'outing'},
  visit:{gen:s=>G.people.some(p=>p.role==='neighbor'&&relPeek(s,p)&&relPeek(s,p).met)?{txt:'Visit a neighbor at home',pts:350}:null,ev:'visit'},event:{gen:()=>({txt:'Join a community event',pts:500}),ev:'event'},
 };
-function addWish(s){const keys=Object.keys(WISH_T);for(let i=0;i<12;i++){const k=pick(keys.concat(['skill','skill','friend']));if(s.wishes.some(w=>w.t===k&&k!=='skill'))continue;const w=WISH_T[k].gen(s);if(!w)continue;
+// wishes kids and teens don't have yet
+const YOUNG_WISH_NO=new Set(['job','promo','kiss','partner','tips','money','party','baby']);
+function addWish(s){if(isBaby(s))return;const keys=Object.keys(WISH_T);for(let i=0;i<12;i++){const k=pick(keys.concat(['skill','skill','friend']));if(s.wishes.some(w=>w.t===k&&k!=='skill'))continue;if(isYoung(s)&&YOUNG_WISH_NO.has(k))continue;const w=WISH_T[k].gen(s);if(!w)continue;
  if(k==='skill'&&s.wishes.some(x=>x.t==='skill'&&x.k===w.k))continue;w.t=k;w.id=uid('w');if(WISH_T[k].chk&&WISH_T[k].chk(s,w))continue;s.wishes.push(w);UI.dirty=true;return;}}
 function wishEvent(s,ev,data){if(!s||s.role!=='household')return;bump(s,ev);for(const w of s.wishes.slice()){const T2=WISH_T[w.t];if(T2&&T2.ev===ev&&(!w.cat||(data&&data.cat===w.cat)))fulfill(s,w);}}
 function wishCheck(s){if(!s||s.role!=='household')return;for(const w of s.wishes.slice()){const T2=WISH_T[w.t];if(T2&&T2.chk&&T2.chk(s,w))fulfill(s,w);}}
@@ -193,7 +199,9 @@ function startHousehold(defs,cash,startMin,opts){opts=opts||{};
  else{ensureTown();const l=(opts.townLot&&townLot(opts.townLot))||TOWN.lots.find(x=>x.kind==='hart');if((l.kind==='starter'||l.kind==='hart')&&opts.furn!=null)l.furn=opts.furn;loadTownLot(l,opts.furn);refreshWorld();G.home=l.id;G.fresh=lotNeedsSetup(l,opts.furn);G.lot=G.fresh?(l.kind==='empty'?'empty':'shell'):'cottage';
   const px=[...Array(MW).keys()].find(x=>W.floor[I(x,17)]==='path');const dx=px==null?13:px;spots=l.kind==='hart'?[[10,7],[14,12],[12,12],[18,11],[9,12],[16,7]]:[[dx-1,16],[dx+1,16],[dx-1,18],[dx+1,18]];}
  defs.forEach((d,i)=>{const s=new Sim(Object.assign({},d,{role:'household',onLot:true}));const sp=spots[i%spots.length];const[x,y]=nearestFree(sp[0],sp[1]);s.place(x,y);s.dir='down';G.people.push(s);});
- const hh=household();for(let i=0;i<hh.length;i++)for(let j=i+1;j<hh.length;j++){const r=rel(hh[i],hh[j]);r.met=true;r.f=opts&&opts.married?72:45;if(opts&&opts.married){r.r=68;r.partner=r.married=true;r.kissed=1;}}
+ const hh=household();for(let i=0;i<hh.length;i++)for(let j=i+1;j<hh.length;j++){const r=rel(hh[i],hh[j]);r.met=true;r.f=opts&&opts.married?72:45;if(opts&&opts.married&&isGrown(hh[i])&&isGrown(hh[j])){r.r=68;r.partner=r.married=true;r.kissed=1;}}
+ {const big=hh.filter(p=>isGrown(p)).slice(0,2);for(const k of hh)if(isYoung(k)){youngHair(k.app);k.refreshApp();k.parents=big.map(p=>p.id);k.age={st:stageOf(k),d:1};if(schoolAge(k))k.school={perf:55};for(const p of big){const r=rel(k,p);r.f=65;}}
+  for(const p of hh)if(isGrown(p)&&!p.age)p.age={st:stageOf(p),d:stageOf(p)==='elder'?1:4};}
  const home=homeLot();for(const s of hh)remember(s,`Moved into ${home&&opts.lot==null?lotName(home)+', '+TOWN.name:'a new home'}`,'home');
  makeNeighbors();G.money=cash;G.sel=hh[0].id;roomDecorAll();for(const s of hh){refreshMoodlets(s);s.wishCD=0;addWish(s);addWish(s);addWish(s);}
  G.started=true;UI.dirty=true;
@@ -236,7 +244,7 @@ function serializeRaw(){return{v:1,savedAt:Date.now(),time:G.time,money:G.money,
 function serialize(){return tripSave(serializeRaw());}
 function loadGame(d){
  resetState();Object.assign(G,{time:d.time,money:d.money,sel:d.sel,rels:d.rels||{},inv:d.inv||[],produce:d.produce||{},bills:d.bills||null,timers:d.timers||[],season:d.season||0,seasonStart:d.seasonStart!=null?d.seasonStart:2,
-  weather:d.weather||'clear',freeWill:d.freeWill||'full',settings:Object.assign({music:true,sfx:true,smooth:true},d.settings||{}),stats:d.stats||{},day:d.day!=null?d.day:dayOf(d.time),party:null,lot:d.lot||'cottage',fresh:!!d.fresh,tut:d.tut||{done:{harts:1}},town:d.town||{seed:2611},home:d.home||null,fish:d.fish||{},ext:Object.assign(defaultExt(),d.ext||{})});
+  weather:d.weather||'clear',freeWill:d.freeWill||'full',settings:Object.assign({music:true,sfx:true,smooth:true,aging:'normal'},d.settings||{}),stats:d.stats||{},day:d.day!=null?d.day:dayOf(d.time),party:null,lot:d.lot||'cottage',fresh:!!d.fresh,tut:d.tut||{done:{harts:1}},town:d.town||{seed:2611},home:d.home||null,fish:d.fish||{},ext:Object.assign(defaultExt(),d.ext||{})});
  TOWN=null;ensureTown();applyTownOverrides();
  UID=Math.max(UID,d.uid||1000);
  // saves from before the upstairs stop at N_TILES, and everything past that is open air
@@ -245,7 +253,7 @@ function loadGame(d){
  G.items=(d.items||[]).filter(i=>i&&i.kind);
  G.people=d.people.map(p=>{const s=new Sim(p);if(s.role!=='household'){s.onLot=false;s.visit=null;if(s.away&&s.away.kind!=='home')s.away=null;}else if(s.onLot&&!s.away)s.place(p.tx,p.ty);return s;});
  refreshWorld();for(const s of household())if(s.onLot&&!s.away&&!freeTile(s.tx(),s.ty())){const[x,y]=nearestFree(s.tx(),s.ty());s.place(x,y);}
- if(!personById(G.sel)||personById(G.sel).role!=='household')G.sel=household()[0]&&household()[0].id;
+ if(!personById(G.sel)||personById(G.sel).role!=='household'||isBaby(personById(G.sel))){const n=household().find(p=>!isBaby(p))||household()[0];G.sel=n&&n.id;}
  G.timers=G.timers.filter(t=>t.type!=='partyEnd'&&t.type!=='party');G.started=true;UI.dirty=true;W.groundDirty=true;if(R.cv){setWalls(savedWalls());setLevel(0,true);}
 }
 let lastSave=0;

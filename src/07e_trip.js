@@ -114,7 +114,7 @@ function tripHud(){let b=$('#tripBtn');const on=!!G.trip;document.body.classList
  if(!b){b=document.createElement('button');b.id='tripBtn';b.className='round hidden';b.dataset.tip='trip';b.setAttribute('aria-label','Go home');b.onclick=()=>{AU.init();sfx('click');goHome();};$('#modes').insertBefore(b,$('#phoneBtn'));}
  b.classList.toggle('hidden',!on);if(on&&!b.firstChild)b.innerHTML=`${ico('home',26)}<span class="tag">Go home</span>`;}
 // pick who goes
-function tripPicker(poi){const L=homeFolks(),sel=new Set(L.map(p=>p.id));if(G.trip)return travelTo(poi,L.map(p=>p.id))&&TV.close();
+function tripPicker(poi){const L=homeFolks().filter(p=>!isBaby(p)),sel=new Set(L.map(p=>p.id));if(G.trip)return travelTo(poi,L.map(p=>p.id))&&TV.close();
  const draw=()=>{const why=tripBlock(poi,[...sel]);UI.modal(`<h2>Go to ${esc(poi.name)}</h2><p class="small">Who's going? Everyone else stays home and looks after the house.</p>
   <div class="who">${L.map(p=>`<button class="chip ${sel.has(p.id)?'on':''}" data-w="${p.id}" aria-pressed="${sel.has(p.id)}"><img class="ico pp" src="${pcanvas(p).toDataURL()}" width="28" height="28" alt="">${esc(p.first)}</button>`).join('')||'<p class="small">Nobody is home right now.</p>'}</div>
   ${why?`<p class="small tp">${esc(why)}</p>`:''}<div class="actions"><button class="btn" id="mx">Cancel</button><button class="btn primary" id="tgo" ${why?'disabled':''}>Let's go</button></div>`);

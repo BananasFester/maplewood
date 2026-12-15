@@ -93,8 +93,10 @@ function ico(name,size,cls,recol){return `<img class="ico ${cls||''}" alt="" src
 function bodyOf(a){if(!a)return'm';if(a.body==='f'||a.body==='m')return a.body;if(a.beard)return'm';if(a.botS==='skirt')return'f';return['long','bob','ponytail','bun'].includes(a.hair)?'f':'m';}
 function simColors(a){
  const sk=SKINS[a.skin]!=null?SKINS[a.skin]:(typeof a.skin==='string'?a.skin:SKINS[1]),fem=bodyOf(a)==='f';
- return{sk,skD:shade(sk,-.16),skL:shade(sk,.3),h:a.hairC,hD:shade(a.hairC,-.32),hL:shade(a.hairC,.3),t:a.top,tD:shade(a.top,-.22),tL:shade(a.top,.18),
-  b:a.bot,bD:shade(a.bot,-.25),sh:a.shoes,shD:shade(a.shoes,-.32),style:a.hair,topS:a.topS,botS:a.botS,beard:fem?0:a.beard,fem,mouth:mix(sk,fem?'#b8304c':'#7a2626',fem?.62:.55),blush:mix(sk,'#ff6b6b',.32)};
+ // elders go silver; kids and teens have no beard yet
+ const hc=a.st==='elder'?mix(a.hairC,'#dcdce3',.74):a.hairC,young=a.st==='child'||a.st==='teen'||a.st==='baby';
+ return{sk,skD:shade(sk,-.16),skL:shade(sk,.3),h:hc,hD:shade(hc,-.32),hL:shade(hc,.3),t:a.top,tD:shade(a.top,-.22),tL:shade(a.top,.18),
+  b:a.bot,bD:shade(a.bot,-.25),sh:a.shoes,shD:shade(a.shoes,-.32),style:a.hair,topS:a.topS,botS:a.botS,beard:fem||young?0:a.beard,fem,mouth:mix(sk,fem?'#b8304c':'#7a2626',fem?.62:.55),blush:mix(sk,'#ff6b6b',.32)};
 }
 function poseSpec(p,f){
  switch(p){
@@ -285,13 +287,24 @@ function simSprite(s,dir,pose,f,face){
  let A=s._cols||(s._cols=simColors(s.app));const P=poseSpec(pose,f);if(P.eyes==='closed')face='closed';if(P.face&&face!=='closed'&&face!=='blink')face=P.face;
  // clothes come off in the shower and the bath (drawSim blurs the body in the shower)
  if(pose==='shower'||pose==='bath')A=Object.assign({},A,{t:A.sk,tD:A.skD,tL:A.sk,b:A.sk,bD:A.skD,sh:A.sk,shD:A.skD,topS:'tee',botS:'shorts'});
+ if(s.app.st==='baby'){c=babySprite(A,pose,face);SIM_SPR.set(key,c);return c;}
  if(pose==='sleep'||pose==='bath'||pose==='lieAwake'){c=lyingSprite(A,pose==='sleep'?'closed':face);SIM_SPR.set(key,c);return c;}
  let cc,g;[cc,g]=mkc(18,30);_g=g;
  if(dir==='left'||dir==='right')drawSide(A,P,face);else drawFB(A,P,face,dir==='up');
  outline(cc);
  if(dir==='right'){const[c2,g2]=mkc(18,30);g2.translate(18,0);g2.scale(-1,1);g2.drawImage(cc,0,0);cc=c2;}
+ // children and teens: the same person with a shorter body (rows of the torso and legs left out), so the head reads bigger
+ const st=s.app.st;if(st==='child'||st==='teen')cc=dropRows(cc,st==='child'?[15,17,19,22,23,24]:[17,23]);
  if(SIM_SPR.size>4000)SIM_SPR.clear();SIM_SPR.set(key,cc);return cc;
 }
+function dropRows(src,rows){const h=src.height-rows.length,[c,g]=mkc(src.width,h);let ny=0;for(let y=0;y<src.height;y++){if(rows.includes(y))continue;g.drawImage(src,0,y,src.width,1,0,ny,src.width,1);ny++;}return c;}
+// a baby: a swaddled bundle with a round face, awake, asleep or crying
+function babySprite(A,pose,face){const[c,g]=mkc(18,16);_g=g;const bl=A.t,bd=A.tD,bL=A.tL;
+ F(bl,4,7,10,8);F(bl,3,8,12,6);F(bd,4,13,10,2);F(bL,4,7,10,1);F(bd,9,8,1,6);
+ F(A.sk,6,1,6,7);F(A.sk,5,2,8,5);F(A.skD,11,2,1,5);F(A.h,7,0,4,1);F(A.h,6,1,2,1);F(A.blush,6,5,1,1);F(A.blush,11,5,1,1);
+ if(pose==='babySleep'){F(EYE,6,4,2,1);F(EYE,10,4,2,1);}else if(pose==='babyCry'){F(EYE,6,3,2,1);F(EYE,10,3,2,1);F('#7fc4ef',6,5,1,2);F('#7fc4ef',11,5,1,2);F(A.mouth,8,5,2,2);}
+ else{F(EYE,7,3,1,2);F(EYE,10,3,1,2);F(A.mouth,8,6,2,1);}
+ F(A.sk,3,9,2,2);F(A.sk,13,9,2,2);outline(c);return c;}
 function lyingSprite(A,face){const[c,g]=mkc(18,20);_g=g;const by=-1;
  F(A.t,4,13,10,5);F(A.tD,11,13,3,5);F(A.t,2,13,2,4);F(A.t,14,13,2,4);
  F(A.sk,5,4+by,8,10);F(A.sk,4,5+by,10,8);F(A.skD,13,5+by,1,8);
@@ -403,6 +416,8 @@ const OA={
  bush:{ext:7,base(){const s=G.season,c=[['#6fbd52','#8fd16a'],['#3f8a35','#4f9e45'],['#7a8a3a','#c9472a'],['#5a6e50','#ffffff']][s];for(let y=-6;y<=6;y++){const w=Math.floor(Math.sqrt(49-y*y));F(c[0],8-w,4+y-2,w*2,1);}for(let y=-4;y<=3;y++){const w=Math.floor(Math.sqrt(16-y*y));F(c[1],6-w,1+y-2,w*2,1);}if(s===0){F('#f4a9c4',5,-2,1,1);F('#f4a9c4',10,1,1,1);F('#ffffff',7,4,1,1);}}},
  flowers:{ext:5,base(){const s=G.season;F('#6b4a2f',1,6,14,8);F('#7d5838',1,6,14,1);if(s===3){F('#ffffff',1,5,14,2);return;}const cols=s===2?['#e2732b','#c9472a','#f2b33d']:['#e2453c','#f6d04a','#e27aa6','#ffffff','#8e5ba8'];for(let i=0;i<6;i++){const x=2+i*2+(i%2),y=-3+(i%3)*2;F('#3f8a35',x,y+2,1,5);F(cols[i%cols.length],x-1,y,3,2);F(shade(cols[i%cols.length],.4),x,y,1,1);}}},
  bench:{ext:8,base(){F('#2b2e35',1,6,2,8);F('#2b2e35',29,6,2,8);F(WOOD,0,-7,32,3);F(WOODL,0,-7,32,1);F(WOOD,0,-3,32,2);F('#2b2e35',2,-4,1,8);F('#2b2e35',29,-4,1,8);F(WOODL,0,1,32,3);F(WOOD,0,4,32,2);F(WOODD,0,5,32,1);}},
+ crib:{ext:15,base(){const w='#e8d3b0',wd='#c9ab7f';F(wd,1,-8,14,2);F(w,1,-8,14,1);for(let x=2;x<14;x+=3)F(wd,x,-6,1,10);F(wd,1,-8,2,22);F(wd,13,-8,2,22);F('#ffffff',3,2,10,8);F('#dfe8f2',3,8,10,2);F('#f3b7c9',3,2,4,3);F(wd,1,13,14,1);},
+  top(){const w='#e8d3b0',wd='#c9ab7f';F(wd,1,6,14,2);F(w,1,6,14,1);for(let x=2;x<14;x+=3)F(w,x,8,1,5);F(wd,1,13,14,1);F(wd,1,-8,2,22);F(wd,13,-8,2,22);F('#8ab5d8',6,-12,4,1);F('#f2c14e',7,-11,2,2);F(wd,7,-14,2,2);}},
  fish_spot:{ext:0,same:1,noOut:1,base(){const ice=G.season===3,c=ice?'#e8f2f8':'#cfe9f7';F(c,3,9,10,1);F(c,2,10,1,1);F(c,13,10,1,1);F(c,3,11,10,1);F(c,5,6,6,1);F(c,4,7,1,1);F(c,11,7,1,1);F(c,5,8,6,1);
   F('#2b2e35',7,3,2,1);F('#f4f4f4',7,4,2,1);F('#e2453c',6,5,4,2);F('#b8302a',6,6,4,1);}},
  fountain:{ext:16,base(){const st='#b7b2a8',sd='#8f8a80',sl='#d6d1c6',wa='#58a3df',wl='#9fd0f2';
@@ -529,6 +544,8 @@ function drawWallDecor(g,o,px,py){_g=g;const on=o._on;
  if(o.type==='sconce'){F('#9a7a1a',px+6,py+4,2,5);F('#c9a227',px+6,py+4,1,5);F('#9a7a1a',px+4,py+7,6,1);F(on?'#ffe9a8':'#e8d6ad',px+3,py+1,8,4);F(on?'#fff1bf':'#efe1bd',px+4,py+1,6,1);F(on?'#f5cf7a':'#cdb98c',px+3,py+4,8,1);return;}
  if(o.type==='sconce_globe'){F('#3b3f47',px+6,py+6,2,3);F('#3b3f47',px+5,py+8,4,1);F(on?'#eaf5ff':'#d9dee4',px+4,py+1,6,5);F(on?'#eaf5ff':'#d9dee4',px+5,py,4,7);F(on?'#ffffff':'#eef1f4',px+5,py+1,2,1);F('#3b3f47',px+5,py,4,1);return;}
  if(o.type==='clock_wall'){F('#6b4423',px+3,py+1,8,8);F('#f7f4ee',px+4,py+2,6,6);F('#2b2230',px+7,py+3,1,3);F('#2b2230',px+7,py+5,2,1);F('#c9a227',px+3,py+1,8,1);return;}
+ if(o.type==='photo_baby'){F('#d9a7b8',px+2,py,10,10);F('#ecc4d1',px+2,py,10,1);F('#fdf6ee',px+3,py+1,8,8);F('#cfe4f2',px+4,py+2,6,6);F('#f3c9a6',px+6,py+3,3,3);F('#7b4a2a',px+6,py+2,3,1);F('#ffffff',px+5,py+6,5,2);F('#b7d4ea',px+5,py+7,5,1);F('#221c22',px+6,py+4,1,1);F('#221c22',px+8,py+4,1,1);return;}
+ if(o.type==='memorial'){F('#3a2a22',px+2,py,10,10);F('#5a4434',px+2,py,10,1);F('#e9e4da',px+3,py+1,8,8);F('#c9c3b6',px+4,py+2,6,6);F('#8a8378',px+6,py+3,2,2);F('#8a8378',px+5,py+5,4,3);F('#c9a227',px+3,py+1,8,1);F('#f2d4e0',px+3,py+8,2,1);F('#e27aa6',px+9,py+8,2,1);F('#8fc66a',px+5,py+8,4,1);return;}
  if(o.type==='photo_wedding'){F('#5a3a24',px+2,py,10,10);F('#7a5238',px+2,py,10,1);F('#f7f1e6',px+3,py+1,8,8);F('#bfe0ef',px+4,py+2,6,4);F('#8fc66a',px+4,py+6,6,2);F('#e27aa6',px+6,py+2,2,1);
   F('#7b4a2a',px+4,py+3,1,2);F('#f3c9a6',px+5,py+3,1,1);F('#ffffff',px+4,py+5,3,2);F('#ffffff',px+5,py+4,1,1);F('#cfc6da',px+6,py+5,1,2);F('#cfc6da',px+4,py+6,3,1);
   F('#221c22',px+8,py+2,1,1);F('#f3c9a6',px+8,py+3,1,1);F('#2f3e5c',px+8,py+4,1,3);F('#ffffff',px+8,py+4,1,1);return;}
