@@ -47,7 +47,7 @@ function goodsValue(mult){mult=mult||1;let v=0;for(const[k,n]of Object.entries(G
 function goodsCount(){return Object.values(G.produce).reduce((a,b)=>a+b,0)+Object.values(G.fish||{}).reduce((a,b)=>a+b,0);}
 function sellGoods(mult){const v=goodsValue(mult);if(!v)return 0;G.produce={};G.fish={};earn(v);return v;}
 // value of the current home when moving out: the lot plus furniture at resale value
-function homeValue(){const l=homeLot();let base=l?Math.round(lotPrice(l,false)*.85):3000;if(l&&l.kind==='empty'){let w=0;for(let i=0;i<N_TILES;i++)if(W.wt[i])w++;base+=Math.round(w*BUILD_COST.wall*.7);}return base+G.objects.reduce((a,o)=>a+(o.def.fixed||o.def.tree||o.def.bush||o.def.plot||o.type==='flowers'?0:Math.round((o.price||o.def.p||0)*.5)),0);}
+function homeValue(){const l=homeLot();let base=l?Math.round(lotPrice(l,false)*.85):3000;if(l&&l.kind==='empty'){let w=0;for(let i=0;i<N_ALL;i++)if(W.wt[i])w++;base+=Math.round(w*BUILD_COST.wall*.7);}return base+G.objects.reduce((a,o)=>a+(o.def.fixed||o.def.tree||o.def.bush||o.def.plot||o.type==='flowers'?0:Math.round((o.price||o.def.p||0)*.5)),0);}
 function hrsTxt(min){const h=Math.round(min/60*10)/10;return h===1?'an hour':`${h} hours`;}
 function setupMode(){return W.rooms.length?'buy':'build';}
 function hasFurnChoice(l){return l.kind==='starter'||l.kind==='hart';}

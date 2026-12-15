@@ -1,5 +1,9 @@
 // ================= CORE: constants, helpers, game data =================
 const T=16,MW=28,MH=24,LOTH=20,SIDEY=20;
+// The upstairs is its own block of lot rows, kept in the same grid below the street: upstairs tile (x,y) is row y+UP.
+// Row MH between them is always empty air, so nothing steps from the sidewalk onto the upstairs. Stairs link the two.
+const UP=MH+1,MHA=UP+LOTH;
+const lvOf=y=>y>=UP?1:0;
 const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const SEASONS=['Spring','Summer','Fall','Winter'];
 const SPEEDS=[0,1.5,5,15];
@@ -125,7 +129,7 @@ const CROPS={
 };
 
 // ---------- catalog ----------
-const CATS=[['seating','Seating'],['surfaces','Surfaces'],['beds','Beds'],['kitchen','Kitchen'],['bath','Bathroom'],['electronics','Electronics'],['hobbies','Hobbies'],['lighting','Lighting'],['decor','Decor'],['outdoor','Outdoor']];
+const CATS=[['seating','Seating'],['surfaces','Surfaces'],['beds','Beds'],['kitchen','Kitchen'],['bath','Bathroom'],['electronics','Electronics'],['hobbies','Hobbies'],['lighting','Lighting'],['decor','Decor'],['outdoor','Outdoor'],['stairs','Stairs']];
 const FAB=['#d9603b','#4f7fd6','#6fa35a','#e2a53a','#8e5ba8','#3e9e9a','#c95b7d','#7a8796'];
 const CATALOG={
  bed_single:{n:'Cozy Twin Bed',c:'beds',p:350,w:1,h:2,energy:10,comfort:2,acts:['sleep','nap','relax'],cols:FAB},
@@ -186,12 +190,13 @@ const CATALOG={
  flowers:{n:'Flower Bed',c:'outdoor',p:45,w:1,h:1,decor:1,out:1},
  bench:{n:'Park Bench',c:'outdoor',p:220,w:2,h:1,turn:4,comfort:1,seat:1,out:1,acts:['sit']},
  grill:{n:'Charcoal Grill',c:'outdoor',p:420,w:1,h:1,grill:1,out:1,acts:['grill']},
+ stairs:{n:'Oak Staircase',c:'stairs',p:650,w:1,h:2,turn:4,stairs:1},
  mailbox:{n:'Mailbox',c:null,p:0,w:1,h:1,fixed:1,acts:['payBills']},
  streetlamp:{n:'Street Lamp',c:null,p:0,w:1,h:1,fixed:1,light:{r:84,c:'warm',y:-27}},
  painting:{n:'Painting',c:null,p:0,w:1,h:1,wall:1,decor:2},
 };
 const FLOORS={
- grass:{out:1},path:{out:1,l:'Stone Path',p:4},dirt:{out:1},side:{out:1},road:{out:1},
+ grass:{out:1},air:{out:1,air:1},path:{out:1,l:'Stone Path',p:4},dirt:{out:1},side:{out:1},road:{out:1},
  wood:{l:'Oak Planks',p:6,c:['#c08a55','#b07b48','#cc9862']},
  walnut:{l:'Walnut Planks',p:8,c:['#7a5238','#6b4630','#87603f']},
  check:{l:'Checker Tile',p:7,c:['#f1e9dc','#86b0a8']},
@@ -201,7 +206,7 @@ const FLOORS={
  rosecarpet:{l:'Rose Carpet',p:5,c:['#c08a92']},
  marble:{l:'Marble',p:14,c:['#f2efea','#d9d4cc']},
 };
-const FCODE={'.':'grass','p':'path','d':'dirt','s':'side','r':'road','w':'wood','n':'walnut','k':'check','b':'white','c':'carpet','u':'bluecarpet','o':'rosecarpet','m':'marble'};
+const FCODE={'x':'air','.':'grass','p':'path','d':'dirt','s':'side','r':'road','w':'wood','n':'walnut','k':'check','b':'white','c':'carpet','u':'bluecarpet','o':'rosecarpet','m':'marble'};
 const FCODE_R=Object.fromEntries(Object.entries(FCODE).map(([k,v])=>[v,k]));
 const WALLPAPERS={
  cream:{l:'Cream Paint',c:'#efe3c8',c2:'#e4d6b8',pat:'plain'},

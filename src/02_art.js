@@ -74,6 +74,7 @@ const ICONS={
  fish:['..........','...kkkk...','..kllllk.k','.klkllllkk','kllllllllk','kbbbbbbbkk','.kbbbbbk.k','..kkkkk...','..........','..........'],
  flowers:['...kkk....','..kpppk...','..kpypk...','..kpppk...','...kgk.kk.','.kk.gkkggk','kggkgk.kk.','.kkkgk....','...kgk....','..kkkkk...'],
  map:['...kkkk...','..krrrrk..','.krrwwrrk.','.krwwwwrk.','.krrwwrrk.','..krrrrk..','...krrk...','....kk....','..kkkkkk..','..........'],
+ stairs:['......kkkk','......knnk','....kkknnk','....knnnnk','..kkknnnnk','..knnnnnnk','kkknnnnnnk','knnnnnnnnk','kNNNNNNNNk','kkkkkkkkkk'],
  tree:['...kkkk...','..kggggk..','.kggGgggk.','.kgggggGk.','.kgGgggGk.','..kgggGk..','...kNNk...','....kNk...','...kNNk...','..kkkkkk..'],
 };
 const ICON_CACHE={};
@@ -430,6 +431,25 @@ OA.stove.side=o=>{const pro=o.type==='stove_pro',body=pro?'#c9d1d8':'#f1efe9',sd
 OA.bookshelf.back=o=>{F(WOODD,0,-18,16,32);F(WOOD,0,-18,16,1);for(const x of[5,10])F(shade(WOODD,-.12),x,-17,1,30);F(shade(WOODD,-.2),0,13,16,1);return true;};
 OA.bookshelf.side=o=>{F(WOOD,0,-18,16,32);F(WOODL,0,-18,16,1);F(WOODD,15,-18,1,32);F(WOODD,0,13,16,1);F(WOODDD,0,-16,3,28);const bc=bookColors(hash(o.x,o.y,7)*1e9|0);
  for(const y0 of[-16,-8,0]){F(bc(),1,y0+1,2,5);F(WOOD,0,y0+6,3,2);}return true;};
+// stairs: drawn climbing away from the camera (facing down), toward it (back) and sideways (left; right is mirrored)
+const STEPS=6,RISE=22;
+// Facing down, the flight climbs away from the camera: from the bottom of the sprite up, each step shows a dark
+// riser and then a light tread above it, between two straight rails with balusters
+OA.stairs={ext:30,base(o){const top=-RISE,bot=31,n=STEPS,len=bot-top+1,tr=WOODL,ri=WOODDD,sl=len/n,rh=Math.round(sl*.4);
+ for(let y=top;y<=bot;y++){const k=Math.floor((bot-y)*n/len),r=(bot-y)-Math.floor(k*sl),isR=r<rh;
+  F(isR?ri:shade(tr,-.14*(k/n)),3,y,10,1);if(r===rh)F(shade(tr,.25),3,y,10,1);else if(r===rh-1)F(WOODD,3,y,10,1);}
+ for(const x of[1,13]){F(WOODD,x,top-6,2,bot-top+7);F(WOOD,x,top-6,1,bot-top+7);}
+ for(let y=top-2;y<bot;y+=4){F(WOODDD,1,y,2,1);F(WOODDD,13,y,2,1);}
+ F(WOODL,0,top-8,4,3);F(WOODL,12,top-8,4,3);F(WOODD,0,bot-7,4,8);F(WOODD,12,bot-7,4,8);F(WOODL,0,bot-8,4,2);F(WOODL,12,bot-8,4,2);}};
+// facing up, the flight climbs toward the camera: the treads fall away behind a solid wooden end, with rails each side
+OA.stairs.back=o=>{const D=32,N=STEPS,tr=WOODL;
+ for(let j=0;j<N;j++){const y0=Math.round(j*D/N-(j+1)*RISE/N),y1=Math.round((j+1)*D/N-(j+1)*RISE/N);F(shade(tr,-.25*(1-j/N)),3,y0,10,Math.max(1,y1-y0));F(WOODDD,3,y0,10,1);}
+ F(WOOD,1,D-RISE,14,RISE);F(WOODL,1,D-RISE,14,1);for(const x of[5,9])F(shade(WOOD,-.12),x,D-RISE+2,1,RISE-3);F(WOODD,1,D-1,14,1);
+ for(const x of[1,13]){F(WOODD,x,-10,2,D-RISE+10);F(WOOD,x,-10,1,D-RISE+10);}F(WOODL,0,-12,4,3);F(WOODL,12,-12,4,3);return true;};
+OA.stairs.side=o=>{const D=32,N=STEPS,tr=WOODL,sd=WOOD;
+ for(let i=0;i<N;i++){const x0=Math.round(i*D/N),x1=Math.round((i+1)*D/N),h=Math.round((i+1)*RISE/N);
+  F(tr,x0,-h,x1-x0,16);F(shade(tr,.12),x0,-h,1,16);F(sd,x0,16-h,x1-x0,h);F(shade(sd,-.15),x0,16-h,x1-x0,1);}
+ F(WOODD,0,15,D,1);for(let x=0;x<=D;x+=2){const y=-Math.round(x*RISE/D)-9;F(WOODDD,x,y,2,2);}return true;};
 OA.shower.same=1; // a glass box looks the same from every side
 OA.fridge_lux=OA.fridge;OA.stove_pro=OA.stove;OA.sink_k=OA.counter;OA.coffee=OA.counter;OA.toilet_lux=OA.toilet;
 OA.bed_single=OA.bed_double=OA.bed_lux=OA.bed;OA.chair_arm=OA.sofa_lux=OA.sofa;OA.table_dining=OA.table_end=OA.table;OA.tv_big=OA.tv;OA.pc_lux=OA.pc;
@@ -523,21 +543,49 @@ function tileFloor(g,type,x,y){_g=g;const px=x*T,py=y*T;
   case 'marble':{F('#f2efea',px,py,16,16);F('#e4ded5',px,py,16,1);F('#e4ded5',px,py,1,16);const s=hash(x,y,1)*16|0;for(let i=0;i<16;i++)if(hash(x,i,y)<.6)F('#d9d4cc',px+((s+i)%16),py+i,1,1);break;}
   default:F('#888888',px,py,16,16);
  }}
+// the four 8px quarters of a wall tile, each with the tiles it faces: [qx, qy, first choice, second choice, diagonal]
+function wallQuarters(x,y,hz){const Q=[];for(const qy of[0,8])for(const qx of[0,8]){const dx=qx?1:-1,dy=qy?1:-1;
+  Q.push([qx,qy,hz?[x,y+dy]:[x+dx,y],hz?[x+dx,y]:[x,y+dy],[x+dx,y+dy]]);}return Q;}
 function renderGround(){
  const[c,g]=mkc(MW*T,MH*T);
  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
   const i=x+y*MW;
   if(!W.wt[i]){tileFloor(g,W.floor[i],x,y);continue;}
   const n=isWall(x,y-1),s=isWall(x,y+1),e=isWall(x+1,y),w=isWall(x-1,y),hz=e||w||(!n&&!s);
-  const pickF=(a,b)=>{const A=a&&!isWall(a[0],a[1])&&inMap(a[0],a[1])?W.floor[a[0]+a[1]*MW]:null,B=b&&!isWall(b[0],b[1])&&inMap(b[0],b[1])?W.floor[b[0]+b[1]*MW]:null;return A||B||W.floor[i];};
-  const Q=[[0,0,hz?[x,y-1]:[x-1,y],hz?[x-1,y]:[x,y-1]],[8,0,hz?[x,y-1]:[x+1,y],hz?[x+1,y]:[x,y-1]],[0,8,hz?[x,y+1]:[x-1,y],hz?[x-1,y]:[x,y+1]],[8,8,hz?[x,y+1]:[x+1,y],hz?[x+1,y]:[x,y+1]]];
-  for(const[qx,qy,a,b]of Q){g.save();g.beginPath();g.rect(x*T+qx,y*T+qy,8,8);g.clip();tileFloor(g,pickF(a,b),x,y);g.restore();}
+  const fl=p=>p&&inMap(p[0],p[1])&&!isWall(p[0],p[1])?W.floor[p[0]+p[1]*MW]:null;
+  // each quarter shows the floor it faces; the inside quarter of a corner faces two walls, so it takes the diagonal tile's floor
+  const Q=wallQuarters(x,y,hz);
+  for(const[qx,qy,a,b,c]of Q){g.save();g.beginPath();g.rect(x*T+qx,y*T+qy,8,8);g.clip();tileFloor(g,fl(a)||fl(b)||fl(c)||W.floor[i],x,y);g.restore();}
  }
  // soft shadows under walls
- for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(!W.wt[x+y*MW]||isWall(x,y+1))continue;_g=g;const tall=W.tall[x+y*MW];g.fillStyle='rgba(30,20,40,'+(tall?.22:.14)+')';g.fillRect(x*T,(y+1)*T-6,16,tall?4:2);}
- for(const o of G.objects)if(o.def.rug)drawRug(g,o,o.x*T,o.y*T);
- W.ground=c;W.groundDirty=false;
+ for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(!W.wt[x+y*MW]||isWall(x,y+1))continue;_g=g;const tall=wallTall(x+y*MW);g.fillStyle='rgba(30,20,40,'+(tall?.22:.14)+')';g.fillRect(x*T,(y+1)*T-6,16,tall?4:2);}
+ for(const o of G.objects)if(o.def.rug&&o.y<UP)drawRug(g,o,o.x*T,o.y*T);
+ W.ground=c;W.groundDirty=false;renderUpper();
 }
+// the upstairs floors on their own transparent layer (open air stays clear, so the ground floor shows through).
+// A wall tile only gets floor on the sides that face a floor, so the outside of the house below shows under it.
+function renderUpper(){if(!W.hasUp){W.ground2=null;return;}const[c,g]=mkc(MW*T,LOTH*T);g.translate(0,-UP*T);
+ const solidF=(a,b)=>inMap(a,b)&&!isWall(a,b)&&!FLOORS[W.floor[I(a,b)]].air?W.floor[I(a,b)]:null;
+ for(let y=UP;y<MHA;y++)for(let x=0;x<MW;x++){const i=I(x,y);
+  if(!W.wt[i]){if(!FLOORS[W.floor[i]].air)tileFloor(g,W.floor[i],x,y);continue;}
+  const n=isWall(x,y-1),s=isWall(x,y+1),e=isWall(x+1,y),w=isWall(x-1,y),hz=e||w||(!n&&!s);
+  const Q=wallQuarters(x,y,hz);
+  for(const[qx,qy,a,b,c]of Q){const f=solidF(a[0],a[1])||solidF(b[0],b[1])||solidF(c[0],c[1]);if(!f)continue;g.save();g.beginPath();g.rect(x*T+qx,y*T+qy,8,8);g.clip();tileFloor(g,f,x,y);g.restore();}}
+ for(let y=UP;y<MHA;y++)for(let x=0;x<MW;x++){if(!W.wt[x+y*MW]||isWall(x,y+1)||FLOORS[W.floor[I(x,y+1)]].air)continue;const tall=wallTall(x+y*MW);g.fillStyle='rgba(30,20,40,'+(tall?.22:.14)+')';g.fillRect(x*T,(y+1)*T-6,16,tall?4:2);}
+ for(const o of G.objects)if(o.def.rug&&o.y>=UP)drawRug(g,o,o.x*T,o.y*T);
+ W.ground2=c;}
+// the opening upstairs where stairs come up: steps going down into it and a rail around the open sides
+function drawStairwell(b,o){_g=b;const si=stairInfo(o),r=o.rot||0,n=si.steps.length,[vx,vy]=FVEC[r];
+ si.steps.forEach(([x,y],k)=>{const px=x*T,py=(y+UP)*T,dark=.12+.5*(1-k/n);F('#2a1f2d',px,py,T,T);
+  for(let j=0;j<3;j++){const f=(k*3+j)/(n*3),c=shade(WOODL,-.55*(1-f));if(vy)F(c,px+2,py+(vy>0?j*5:15-j*5-4),12,4);else F(c,px+(vx>0?j*5:15-j*5-4),py+2,4,12);}
+  b.fillStyle=`rgba(20,14,26,${dark})`;b.fillRect(px,py,T,T);});
+ // rails on the sides that are not the way in
+ const xs=si.steps.map(s=>s[0]),ys=si.steps.map(s=>s[1]+UP),x0=Math.min(...xs)*T,x1=(Math.max(...xs)+1)*T,y0=Math.min(...ys)*T,y1=(Math.max(...ys)+1)*T,rail=WOODD,post=WOODDD;
+ const hx=si.head[0]*T,hy=si.head[1]*T,top=(a,c)=>a===c;
+ if(vy){F(rail,x0,y0-6,1,y1-y0+6);F(rail,x1-1,y0-6,1,y1-y0+6);F(post,x0,y0-7,2,3);F(post,x1-2,y0-7,2,3);F(post,x0,y1-3,2,3);F(post,x1-2,y1-3,2,3);
+  if(vy<0)F(rail,x0,y0-6,x1-x0,1);else F(rail,x0,y1-6,x1-x0,1);}
+ else{F(rail,x0,y0-6,x1-x0,1);F(rail,x0,y1-6,x1-x0,1);F(post,x0,y0-7,2,3);F(post,x1-2,y0-7,2,3);F(post,x0,y1-7,2,3);F(post,x1-2,y1-7,2,3);
+  if(vx<0)F(rail,x0,y0-6,1,y1-y0);else F(rail,x1-1,y0-6,1,y1-y0);}}
 
 // ---------- walls (three pieces per tile so people sort correctly) ----------
 const WALL_SPR=new Map();
@@ -561,12 +609,15 @@ function wallpaper(g,wp,wx,x0,y0,w,h){_g=g;const P=WALLPAPERS[wp]||WALLPAPERS.cr
  if(P.pat==='tile')for(let j=0;j<h;j+=4)F(P.c2,x0,y0+j,w,1);
  if(P.pat==='brick')for(let j=0;j<h;j+=3){F(P.c2,x0,y0+j,w,1);for(let i=0;i<w;i++)if((wx+i+(j%6?3:0))%6===0)F(P.c2,x0+i,y0+j,1,3);}
 }
+// how high a wall stands right now: all low with walls down, all full height with walls up, and in cutaway
+// full height except where it would stand in front of a room
+function wallTall(i){const m=R.walls||'cut';return m==='down'?0:m==='up'?1:(W.tall[i]||W.cut[i])?1:0;}
 function wallPieces(x,y){
- const i=x+y*MW,t=W.wt[i],n=isWall(x,y-1),s=isWall(x,y+1),e=isWall(x+1,y),w=isWall(x-1,y),up=!!R.wallsUp,tall=W.tall[i]||(up?1:0),HV=up?HT:HL;
+ const i=x+y*MW,t=W.wt[i],n=isWall(x,y-1),s=isWall(x,y+1),e=isWall(x+1,y),w=isWall(x-1,y),tall=wallTall(i),HV=tall?HT:HL;
  const intS=isInt(x,y+1)||(tall&&(isInt(x-1,y+1)||isInt(x+1,y+1)));
  const wp=intS?(W.wp[i]||'cream'):'ext',open=t===2?!!W.open[i]:false;
  const deco=t===1&&W.tall[i]?wallDecorAt(x,y):null;if(deco&&deco.def.light)deco._on=lightsOn(deco);
- const key=(up?'U':'')+t+'|'+(n?1:0)+(e?2:0)+(s?4:0)+(w?8:0)+'|'+(tall?1:0)+'|'+wp+'|'+(open?1:0)+'|'+(deco?deco.type+(deco.state&&deco.state.art?deco.state.art.seed:'')+deco.x+(deco._on?'on':''):'');
+ const key=(R.walls||'cut')[0]+t+'|'+(n?1:0)+(e?2:0)+(s?4:0)+(w?8:0)+'|'+(tall?1:0)+'|'+wp+'|'+(open?1:0)+'|'+(deco?deco.type+(deco.state&&deco.state.art?deco.state.art.seed:'')+deco.x+(deco._on?'on':''):'');
  let r=WALL_SPR.get(key);if(r)return r;
  const H=tall?HT:HL,cap='#5b4a55',capL='#7d6a75',capD='#463842',endC='#8a7882';
  const vert=(n||s)&&!(e||w);

@@ -73,7 +73,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-of
 #tip .tx{margin-top:6px;font-size:13px;color:var(--ink2)}
 [data-tip]{-webkit-touch-callout:none}
 body.town #sheet,body.town #buy,body.town #build,body.town #modes,body.town #portraits,body.town #queue,body.town #speed,body.town #skip,body.town #tut,body.town #tutRing,body.town #place,body.town #ctx{display:none!important}
-body.town #zoom [data-z="town"],body.wallsup #zoom [data-z="walls"]{background:var(--acc);color:#fff}body.town #zoom [data-z="walls"]{display:none}
+#floors{flex-direction:column}
+/* short screens (landscape phones): the floor buttons sit in a row left of the zoom pill, clear of the mode buttons below */
+@media (max-height:560px){.rstack{position:relative}#floors{position:absolute;right:calc(100% + 6px);bottom:0;flex-direction:row-reverse}}#floors button{width:44px;height:32px;font:800 17px Nunito,sans-serif;color:inherit}body.town #floors,body.wel #floors{display:none!important}
+body.town #zoom [data-z="town"],body.wallsup #zoom [data-z="walls"],body.wallscut #zoom [data-z="walls"]{background:var(--acc);color:#fff}body.town #zoom [data-z="walls"]{display:none}
 #tbar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 70px);left:calc(env(safe-area-inset-left,0px) + 8px);font-weight:900;gap:6px;padding:4px 14px 4px 10px}
 #tcard{position:absolute;left:calc(env(safe-area-inset-left,0px) + 8px);right:calc(env(safe-area-inset-right,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);max-width:500px;max-height:min(56vh,460px);overflow-y:auto;padding:12px 14px;touch-action:pan-y}
 #tcard .tt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#tcard .tt b{font:700 20px/1.1 "Pixelify Sans",Nunito,sans-serif}
@@ -280,8 +283,12 @@ body.wel #modes,body.wel #portraits,body.wel #queue,body.wel #toasts,body.wel #s
   <div id="zoom" class="pill seg" role="group" aria-label="Zoom">
    <button data-z="-1" data-tip="zoom:out" aria-label="Zoom out"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12.6 12.6l4.6 4.6" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M5.6 8.5h5.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
    <button data-z="1" data-tip="zoom:in" aria-label="Zoom in"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12.6 12.6l4.6 4.6" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M5.6 8.5h5.8M8.5 5.6v5.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-   <button data-z="walls" data-tip="zoom:walls" aria-label="Walls up or down" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M2.6 9.4L10 3.2l7.4 6.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.6 8.6v8.2h10.8V8.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 16.8v-4.4h2.8v4.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+   <button data-z="walls" data-tip="zoom:walls" aria-label="Walls down" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M2.6 9.4L10 3.2l7.4 6.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.6 8.6v8.2h10.8V8.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 16.8v-4.4h2.8v4.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
    <button data-z="town" data-tip="zoom:town" aria-label="Town map"><svg viewBox="0 0 20 20"><path d="M2.5 5.2l4.6-2 5.8 2 4.6-2v11.6l-4.6 2-5.8-2-4.6 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7.1 3.2v11.6M12.9 5.2v11.6" stroke="currentColor" stroke-width="1.8"/></svg></button>
+  </div>
+  <div id="floors" class="pill seg hidden" role="group" aria-label="Floors">
+   <button data-fl="1" data-tip="lv:1" aria-label="Upstairs" aria-pressed="false">2</button>
+   <button data-fl="0" data-tip="lv:0" aria-label="Ground floor" aria-pressed="true">1</button>
   </div>
   </div>
  </div>

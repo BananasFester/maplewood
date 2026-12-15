@@ -9,16 +9,16 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
   else for(const[k,d]of Object.entries(CATALOG)){if(d.c!==this.cat)continue;const b=document.createElement('button');b.className='item'+(this.placing&&this.placing.type===k&&!this.placing.moving?' sel':'');b.appendChild(this.thumb(catalogThumb(k,0)));
    b.insertAdjacentHTML('beforeend',`<b>${esc(d.n)}</b><span>${money(d.p)}</span>`);b.setAttribute('aria-label',`${d.n}, ${money(d.p)}`);b.dataset.tip='obj:'+k;b.onclick=()=>{sfx('click');this.startPlace(k);};box.appendChild(b);}
   el.querySelector('.tabsx').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;this.cat=b.dataset.c;sfx('click');this.renderBuy();};UI.layout();},
- startPlace(type,o){o=o||{};const d=defFor(type,o.moving?o.moving.rot:0);const c=screenToWorld(innerWidth/2,innerHeight*.42);let x=Math.floor(c.x/T)-Math.floor((d.w-1)/2),y=Math.floor(c.y/T)-Math.floor((d.h-1)/2);
+ startPlace(type,o){o=o||{};const d=defFor(type,o.moving?o.moving.rot:0);if(d.wall&&R.walls==='down')setWalls('cut');if(d.stairs&&R.lv)setLevel(0,true);const c=screenToWorld(innerWidth/2,innerHeight*.42);let x=Math.floor(c.x/T)-Math.floor((d.w-1)/2),y=Math.floor(c.y/T)-Math.floor((d.h-1)/2);
   if(o.moving){x=o.moving.x;y=o.moving.y;}
-  if(d.wall&&!o.moving){let best=null,bd=1e9;for(let yy=0;yy<LOTH;yy++)for(let xx=0;xx<MW;xx++){if(canPlace(type,xx,yy,0)===true){const dd=Math.hypot(xx-x,yy-y);if(dd<bd){bd=dd;best=[xx,yy];}}}if(best)[x,y]=best;}
+  if(d.wall&&!o.moving){let best=null,bd=1e9;const r0=R.lv?UP:0;for(let yy=r0;yy<r0+LOTH;yy++)for(let xx=0;xx<MW;xx++){if(canPlace(type,xx,yy,0)===true){const dd=Math.hypot(xx-x,yy-y);if(dd<bd){bd=dd;best=[xx,yy];}}}if(best)[x,y]=best;}
   this.placing={type,variant:o.moving?o.moving.variant:0,rot:o.moving?o.moving.rot:0,x,y,moving:o.moving||null,inv:o.inv||null};this.renderPlaceBar();if(G.mode==='buy'&&!o.moving)this.renderBuy();},
  renderPlaceBar(){const p=this.placing,el=$('#place');if(!p){el.classList.add('hidden');return;}const d=CATALOG[p.type];const ok=canPlace(p.type,p.x,p.y,p.rot,p.moving)===true;
   const price=p.moving||p.inv?0:d.p;
   el.innerHTML=`${turnsOf(d)?`<button class="btn" data-p="rot" data-tip="place:turn">${SVG.rot} Turn</button>`:''}${d.cols?`<button class="btn" data-p="col"><span class="sw" style="width:20px;height:20px;background:${d.cols[p.variant]}"></span> Color</button>`:''}<button class="btn" data-p="x">Cancel</button><button class="btn ${ok?'good':'off'}" data-p="ok" ${ok?'':'aria-disabled="true"'}>${p.moving?'Move here':p.inv?'Hang it':'Buy '+money(price)}</button>`;
   el.classList.remove('hidden');el.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p;sfx('click');if(a==='rot'){p.rot=nextRot(d,p.rot);}if(a==='col'){p.variant=(p.variant+1)%d.cols.length;}if(a==='x'){this.cancel();return;}if(a==='ok'){this.confirm();return;}this.renderPlaceBar();};UI.layout();},
  ghostTo(tx,ty){const p=this.placing;if(!p)return;const d=defFor(p.type,p.rot);
-  if(d.wall){if(!(W.wt[I(clamp(tx,0,MW-1),clamp(ty,0,MH-1))]===1)&&isWall(tx,ty+1))ty++;p.x=tx;p.y=ty;}else{p.x=tx-Math.floor((d.w-1)/2);p.y=ty-Math.floor((d.h-1)/2);}this.renderPlaceBar();},
+  if(d.wall){if(!(W.wt[I(clamp(tx,0,MW-1),clamp(ty,0,MHA-1))]===1)&&isWall(tx,ty+1))ty++;p.x=tx;p.y=ty;}else{p.x=tx-Math.floor((d.w-1)/2);p.y=ty-Math.floor((d.h-1)/2);}this.renderPlaceBar();},
  onGhost(tx,ty){const p=this.placing;if(!p)return false;const d=defFor(p.type,p.rot);return tx>=p.x-1&&tx<=p.x+d.w&&ty>=p.y-1&&ty<=p.y+d.h;},
  confirm(){const p=this.placing;if(!p)return;const d=CATALOG[p.type];const v=canPlace(p.type,p.x,p.y,p.rot,p.moving);if(v!==true){toast(v,'frown');return;}
   if(p.moving){const o=p.moving;o.x=p.x;o.y=p.y;o.rot=p.rot;o.def=defFor(o.type,o.rot);o.variant=p.variant;}
@@ -26,6 +26,7 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
   else{if(G.money<d.p){toast('Not enough money','coin');sfx('bad');return;}G.money-=d.p;addObject(p.type,p.x,p.y,{rot:p.rot,variant:p.variant});for(const s of household())wishEvent(s,'buy',{cat:d.c});}
   refreshWorld();sfx('cash');addParticle({type:'spark',x:p.x*T+8,y:p.y*T,vx:0,vy:-10,life:.8});const keep=!p.moving&&!p.inv;const t=p.type;this.placing=null;$('#place').classList.add('hidden');
   if(keep&&G.money>=d.p&&d.c!=='beds'&&!d.wall&&(d.rug||d.out||d.c==='decor'||d.counter||d.seat||d.plot)){this.startPlace(t);this.placing.x=p.x+d.w<MW?p.x+d.w:p.x;this.placing.y=p.y;this.placing.rot=p.rot;this.placing.variant=p.variant;this.renderPlaceBar();}
+  if(d.stairs){const si=stairInfo(G.objects.find(o=>o.def.stairs&&o.x===p.x&&o.y===p.y)||{x:p.x,y:p.y,rot:p.rot,def:defFor(p.type,p.rot)}),seen=reachMap(),f=I(si.foot[0],si.foot[1]);if(household().some(s=>s.onLot&&!s.away)&&!seen[f])toast('Nobody can get to the bottom step. Clear a path to it.','frown');}
   if(G.mode==='buy')this.renderBuy();UI.dirty=true;},
  // On phones and short screens the Buy or Build panel steps away while an item is being placed or a room dragged,
  // so it never covers the spot. The place bar (Turn, Cancel, Buy) drops to the bottom; Cancel brings the panel back.
@@ -33,26 +34,28 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
   if(a===this.away)return;this.away=a;$('#buy').classList.toggle('away',a);$('#build').classList.toggle('away',a);UI.layout();},
  cancel(){this.placing=null;this.drag=null;this.prev=null;$('#place').classList.add('hidden');UI.layout();},
  objTap(o,sx,sy){const d=o.def;if(d.fixed){toast(`The ${d.n.toLowerCase()} stays put`,'home');return;}
-  const used=Object.keys(o.users).length||G.people.some(s=>s.inObj&&s.inObj.o===o);const val=o.type==='painting'?(o.state.value||100):Math.round((o.price||d.p)*.7);
-  const opts=[{label:'Move',icon:'walk',dis:used,note:used?'Someone is using it':'',fn:()=>this.startPlace(o.type,{moving:o})},
+  // stairs stay while anyone is upstairs or on them, so nobody gets stranded up there
+  const used=Object.keys(o.users).length||G.people.some(s=>s.inObj&&s.inObj.o===o)||(d.stairs&&G.people.some(s=>s.onLot&&(lvOf(s.ty())||W.objAt[I(s.tx(),s.ty())]===o)));const val=o.type==='painting'?(o.state.value||100):Math.round((o.price||d.p)*.7);
+  const opts=[{label:'Move',icon:'walk',dis:used,note:used?(d.stairs?'Someone is upstairs':'Someone is using it'):'',fn:()=>this.startPlace(o.type,{moving:o})},
    {label:`Sell for ${money(val)}`,icon:'coin',dis:used,fn:()=>{G.money+=val;removeObject(o);refreshWorld();sfx('cash');UI.dirty=true;if(G.mode==='buy')this.renderBuy();}}];
   if(o.type==='painting')opts.push({label:'Take down',icon:'painting',note:'Back to inventory',fn:()=>{G.inv.push({id:uid('v'),kind:'painting',title:o.state.title||'Painting',art:o.state.art,value:o.state.value||100});removeObject(o);refreshWorld();this.renderBuy();}});
   if(d.cols)opts.push({label:'Change color',icon:'painting',keep:1,fn:()=>{o.variant=((o.variant||0)+1)%d.cols.length;OBJ_SPR.clear();W.groundDirty=true;}});
   UI.ctxOpen(o.type==='painting'?(o.state.title||'Painting'):d.n,'',opts,sx,sy);},
  // ---------- build ----------
- renderBuild(){const el=$('#build');const tools=[['room','home','Room',''],['wall','wall','Walls',`${money(BUILD_COST.wall)} per tile`],['door','door','Door',money(BUILD_COST.door)],['window','window','Window',money(BUILD_COST.window)],['floor','floor','Floors',''],['paper','roller','Wallpaper',`${money(BUILD_COST.wallpaper)} per wall`],['remove','remove','Remove','Refunds half'],['ext','tree','Outside','']];
+ renderBuild(){const el=$('#build');const tools=[['room','home','Room',''],['wall','wall','Walls',`${money(BUILD_COST.wall)} per tile`],['door','door','Door',money(BUILD_COST.door)],['window','window','Window',money(BUILD_COST.window)],['floor','floor','Floors',''],['paper','roller','Wallpaper',`${money(BUILD_COST.wallpaper)} per wall`],['remove','remove','Remove','Refunds half'],['stairs','stairs','Stairs',''],['ext','tree','Outside','']];
   let h=`<div class="tabsx">${tools.map(([k,i,l])=>`<button data-t="${k}" data-tip="tool:${k}" class="${this.tool===k?'on':''}">${ico(i,20)}${l}</button>`).join('')}</div>`;
-  const hint={room:'Drag a box to build a room: walls around the edge, the floor below inside. Use two fingers to move the camera.',wall:'Drag a line to build walls. Use two fingers to move the camera.',door:'Tap a straight wall to add a door.',window:'Tap a straight wall to add a window.',floor:'Drag a box to lay flooring. Use two fingers to move the camera.',paper:'Tap the floor inside a room to paper its back walls.',remove:'Drag across walls, doors or windows to remove them.',ext:'Pick siding, a roof, shutters and a front door. The walls go up so you can see the outside.'}[this.tool];
-  if(this.tool==='floor'||this.tool==='room')h+=`<div class="tabsx" style="margin-top:6px" id="sws">${Object.entries(FLOORS).filter(([k,f])=>f.l&&!(this.tool==='room'&&f.out)).map(([k,f])=>`<button data-f="${k}" data-tip="floor:${k}" class="${this.floor===k?'on':''}" aria-label="${f.l}"><canvas width="16" height="16" data-fl="${k}" style="width:24px;height:24px;image-rendering:pixelated"></canvas>${f.l} ${money(f.p)}</button>`).join('')}</div>`;
+  const hint={room:'Drag a box to build a room: walls around the edge, the floor below inside. Use two fingers to move the camera.',wall:'Drag a line to build walls. Use two fingers to move the camera.',door:'Tap a straight wall to add a door.',window:'Tap a straight wall to add a window.',floor:'Drag a box to lay flooring. Use two fingers to move the camera.',paper:'Tap the floor inside a room to paper its back walls.',remove:R.lv?'Drag across walls, doors, windows or upstairs floors to remove them.':'Drag across walls, doors or windows to remove them.',ext:'Pick siding, a roof, shutters and a front door. The walls go up so you can see the outside.'}[this.tool];
+  if(this.tool==='floor'||this.tool==='room')h+=`<div class="tabsx" style="margin-top:6px" id="sws">${Object.entries(FLOORS).filter(([k,f])=>f.l&&!((this.tool==='room'||R.lv)&&f.out)).map(([k,f])=>`<button data-f="${k}" data-tip="floor:${k}" class="${this.floor===k?'on':''}" aria-label="${f.l}"><canvas width="16" height="16" data-fl="${k}" style="width:24px;height:24px;image-rendering:pixelated"></canvas>${f.l} ${money(f.p)}</button>`).join('')}</div>`;
   if(this.tool==='paper')h+=`<div class="tabsx" style="margin-top:6px">${Object.entries(WALLPAPERS).map(([k,w])=>`<button data-w="${k}" data-tip="paper:${k}" class="${this.wp===k?'on':''}"><canvas width="16" height="16" data-wpp="${k}" style="width:24px;height:24px;image-rendering:pixelated"></canvas>${w.l}</button>`).join('')}</div>`;
   if(this.tool==='ext'){const E=G.ext,row=(k,l,btns)=>`<div class="exrow"><span class="exl">${l} <small>${money(EXT_COST[k])}</small></span><div class="tabsx">${btns}</div></div>`,
     sw=(k,cols,lab)=>cols.map((c,i)=>`<button data-ex="${k}" data-v="${c}" data-tip="ext:${k}" class="${E[k]===c?'on':''}" aria-label="${lab} ${i+1}"><span class="sw" style="width:22px;height:22px;background:${c}"></span></button>`).join('');
    h+=row('siding','Siding',Object.entries(SIDINGS).map(([k,s])=>`<button data-ex="siding" data-v="${k}" data-tip="ext:siding" class="${E.siding===k?'on':''}"><canvas width="16" height="16" data-sd="${k}" style="width:24px;height:24px;image-rendering:pixelated"></canvas>${s.l}</button>`).join(''))
     +row('roof','Roof',sw('roof',ROOF_COLS,'Roof color'))+row('shutter','Shutters',sw('shutter',SHUTTER_COLS,'Shutter color'))+row('door','Front door',sw('door',DOOR_COLS,'Door color'));}
-  h+=sayHint(hint);el.innerHTML=h;el.querySelectorAll('canvas[data-sd]').forEach(c=>siding(c.getContext('2d'),0,0,16,0,16,c.dataset.sd));
+  h+=sayHint((R.lv&&this.tool!=='ext'?'Building upstairs. It has to sit on top of the house below. ':'')+hint);el.innerHTML=h;el.querySelectorAll('canvas[data-sd]').forEach(c=>siding(c.getContext('2d'),0,0,16,0,16,c.dataset.sd));
   el.querySelectorAll('canvas[data-fl]').forEach(c=>tileFloor(c.getContext('2d'),c.dataset.fl,0,0));el.querySelectorAll('canvas[data-wpp]').forEach(c=>wallpaper(c.getContext('2d'),c.dataset.wpp,0,0,0,16,16));
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;sfx('click');if(b.dataset.ex){this.setExt(b.dataset.ex,b.dataset.v);this.renderBuild();return;}
-   if(b.dataset.t){const was=this.tool;this.tool=b.dataset.t;if(this.tool==='ext'&&!R.wallsUp){this.autoWalls=1;setWallsUp(true);}else if(was==='ext'&&this.tool!=='ext'&&this.autoWalls){this.autoWalls=0;setWallsUp(false);}}if(b.dataset.f)this.floor=b.dataset.f;if(b.dataset.w)this.wp=b.dataset.w;this.renderBuild();};UI.layout();},
+   if(b.dataset.t==='stairs'){UI.setMode('buy');if(G.mode==='buy'){this.cat='stairs';this.renderBuy();this.startPlace('stairs');}return;}
+   if(b.dataset.t){const was=this.tool;this.tool=b.dataset.t;if(this.tool==='ext'&&!R.wallsUp){this.autoWalls=R.walls||'down';setWalls('up');}else if(was==='ext'&&this.tool!=='ext'&&this.autoWalls){const m=this.autoWalls;this.autoWalls=0;setWalls(m);}}if(b.dataset.f)this.floor=b.dataset.f;if(b.dataset.w)this.wp=b.dataset.w;this.renderBuild();};UI.layout();},
  // the Outside tool: one price per change, for the whole house
  setExt(k,v){if(G.ext[k]===v)return;const c=EXT_COST[k];if(G.money<c){toast(`That costs ${money(c)}`,'coin');sfx('bad');return;}G.money-=c;G.ext[k]=v;WALL_SPR.clear();sfx('build');UI.dirty=true;
   const h=W.rooms.length?roofList()[0]:null;if(h)fxText((h.x0+h.x1+1)*T/2,h.y1*T-HT,'-'+money(c),'#ffb3a8');},
@@ -64,7 +67,10 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
  updPrev(){const d=this.drag;if(!d){this.prev=null;this.prevIn=null;return;}const t=this.tool;
   if(t==='room'){const x0=Math.min(d.a[0],d.b[0]),x1=Math.max(d.a[0],d.b[0]),y0=Math.min(d.a[1],d.b[1]),y1=Math.max(d.a[1],d.b[1]),per=[],inn=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)(x===x0||x===x1||y===y0||y===y1?per:inn).push([x,y]);this.prev=per;this.prevIn=inn;this.prevCross=this.roomCross(per);return;}this.prev=(t==='wall'||t==='remove')?this.lineTiles(d.a,d.b):t==='floor'?this.rectTiles(d.a,d.b):[d.b];},
  up(){const d=this.drag;if(!d)return;const tiles=this.prev||[],inner=this.prevIn||[];this.drag=null;this.prev=null;this.prevIn=null;const t=this.tool;let n=0,cost=0;const occupied=(x,y)=>G.people.some(s=>s.onLot&&s.tx()===x&&s.ty()===y);
-  if(t==='room'){if(!inner.length){toast('Drag a bigger box. A room needs space inside its walls.','home');return;}
+  if(t==='room'){if(!inner.length){const[ax,ay]=d.a,tapped=ax===d.b[0]&&ay===d.b[1],wt=inMap(ax,ay)?W.wt[I(ax,ay)]:0;
+    // a plain tap with the Room tool is usually meant for another tool, most often a door on a wall
+    toast(!tapped?'Drag a bigger box. A room needs space inside its walls.':wt?'That is the Room tool. To add a door or window, pick Door or Window, then tap the wall.':'Drag a box with one finger to build a room.','home');return;}
+   if(tiles.concat(inner).some(([x,y])=>inLot(x,y)&&!supported(x,y))){toast('An upstairs room has to sit on top of the house below.','home');sfx('bad');return;}
    if(tiles.some(([x,y])=>this.roomBlocked(x,y))){toast('Something is in the way. Move it, or drag the room somewhere else.','frown');return;}
    if(this.roomCross(tiles)){toast('Rooms can share a wall, but they cannot overlap. Drag the new room beside the other one.','frown');sfx('bad');return;}
    const nw=tiles.filter(([x,y])=>!W.wt[I(x,y)]),fp=FLOORS[this.floor].p||0,nf=inner.filter(([x,y])=>!W.wt[I(x,y)]&&W.floor[I(x,y)]!==this.floor);cost=nw.length*BUILD_COST.wall+nf.length*fp;
@@ -72,23 +78,36 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
    const pl=new Set();for(const[x,y]of tiles.concat(inner)){const o=W.objAt[I(x,y)];if(this.isPlant(o))pl.add(o);}this.clearPlants([...pl]);
    for(const[x,y]of nw){const i=I(x,y);W.wt[i]=1;W.floor[i]='wood';}for(const[x,y]of nf)W.floor[I(x,y)]=this.floor;G.money-=cost;n=nw.length+nf.length;fxText((tiles[0][0]+.5)*T,tiles[0][1]*T,'-'+money(cost),'#ffb3a8');}
   if(t==='wall')this.clearPlants(tiles.map(([x,y])=>inLot(x,y)&&!W.wt[I(x,y)]?W.objAt[I(x,y)]:null).filter((o,i,a)=>this.isPlant(o)&&a.indexOf(o)===i));
-  if(t==='wall')for(const[x,y]of tiles){if(!inLot(x,y))continue;const i=I(x,y);if(W.wt[i]||W.objAt[i]||occupied(x,y))continue;const f=W.floor[i];if(f==='road'||f==='side')continue;if(G.money<BUILD_COST.wall){toast('Out of money','coin');break;}if(!G.objects.every(o=>!o.def.rug||!(x>=o.x&&x<o.x+o.def.w&&y>=o.y&&y<o.y+o.def.h))){continue;}W.wt[i]=1;G.money-=BUILD_COST.wall;n++;}
+  if(t==='wall'&&tiles.some(([x,y])=>inLot(x,y)&&!supported(x,y)))toast('Upstairs walls have to stand on the house below.','wall');
+  if(t==='wall')for(const[x,y]of tiles){if(!inLot(x,y)||!supported(x,y))continue;const i=I(x,y);if(W.wt[i]||W.objAt[i]||occupied(x,y))continue;const f=W.floor[i];if(f==='road'||f==='side')continue;if(G.money<BUILD_COST.wall){toast('Out of money','coin');break;}if(!G.objects.every(o=>!o.def.rug||!(x>=o.x&&x<o.x+o.def.w&&y>=o.y&&y<o.y+o.def.h))){continue;}W.wt[i]=1;G.money-=BUILD_COST.wall;n++;}
   if(t==='door'||t==='window'){const[x,y]=tiles[0]||[-1,-1];const i=I(x,y);if(!inLot(x,y)||W.wt[i]!==1){toast('Tap a wall first','frown');return;}const nn=isWall(x,y-1),s=isWall(x,y+1),e=isWall(x+1,y),w=isWall(x-1,y);
    if(!((nn&&s&&!e&&!w)||(e&&w&&!nn&&!s))){toast('Needs a straight piece of wall','frown');return;}if(W.decor[i]){toast('Take down the wall decor first','frown');return;}const c=t==='door'?BUILD_COST.door:BUILD_COST.window;if(G.money<c){toast('Not enough money','coin');return;}W.wt[i]=t==='door'?2:3;G.money-=c;n=1;if(t==='door'&&e&&w)this.walkway(x,y);}
-  if(t==='floor')for(const[x,y]of tiles){if(!inLot(x,y))continue;const i=I(x,y);if(W.wt[i]||W.floor[i]===this.floor)continue;const c=FLOORS[this.floor].p||0;if(G.money<c){toast('Out of money','coin');break;}W.floor[i]=this.floor;G.money-=c;n++;}
+  // upstairs floors need the house below; an outdoor floor can't go under something built upstairs
+  const fout=!!FLOORS[this.floor].out,fbad=(x,y)=>!supported(x,y)||(fout&&(lvOf(y)||builtAbove(x,y)));
+  if(t==='floor'&&tiles.some(([x,y])=>inLot(x,y)&&fbad(x,y)))toast(lvOf(tiles[0][1])?'Upstairs floors have to sit on top of the house below.':'Something upstairs rests here. Keep an indoor floor under it.','floor');
+  if(t==='floor')for(const[x,y]of tiles){if(!inLot(x,y)||fbad(x,y))continue;const i=I(x,y);if(W.wt[i]||W.floor[i]===this.floor)continue;const c=FLOORS[this.floor].p||0;if(G.money<c){toast('Out of money','coin');break;}W.floor[i]=this.floor;G.money-=c;n++;}
   if(t==='paper'){const[x,y]=tiles[0]||[-1,-1];const r=roomOf(x,y);if(!r){toast('Tap the floor inside a room','frown');return;}const set=new Set();for(const ti of r.tiles){const tx=ti%MW,ty=(ti/MW)|0;for(const dx of[-1,0,1]){const wx=tx+dx,wy=ty-1;if(isWall(wx,wy)&&(dx===0||W.tall[I(wx,wy)]))set.add(I(wx,wy));}if(isWall(tx-1,ty))set.add(I(tx-1,ty));if(isWall(tx+1,ty))set.add(I(tx+1,ty));}
    for(const i of set){if(W.wp[i]===this.wp)continue;if(G.money<BUILD_COST.wallpaper)break;W.wp[i]=this.wp;G.money-=BUILD_COST.wallpaper;n++;}if(!n)toast('Those walls already have that wallpaper','roller');}
-  if(t==='remove')for(const[x,y]of tiles){if(!inLot(x,y))continue;const i=I(x,y);const wt=W.wt[i];if(!wt)continue;const dc=W.decor[i];if(dc){if(dc.type==='painting')G.inv.push({id:uid('v'),kind:'painting',title:dc.state.title||'Painting',art:dc.state.art,value:dc.state.value||100});else G.money+=Math.round(dc.price*.7);removeObject(dc);}
-   G.money+=Math.round((wt===1?BUILD_COST.wall:wt===2?BUILD_COST.door:BUILD_COST.window)*.5);W.wt[i]=0;const nb=[[x,y+1],[x,y-1],[x-1,y],[x+1,y]].find(([a,b])=>inMap(a,b)&&!W.wt[I(a,b)]&&!FLOORS[W.floor[I(a,b)]].out);W.floor[i]=nb?W.floor[I(nb[0],nb[1])]:(isOutdoor(x,y+1)?'grass':W.floor[i]);n++;}
+  let held=0;
+  if(t==='remove')for(const[x,y]of tiles){if(!inLot(x,y))continue;const i=I(x,y);const wt=W.wt[i];
+   // an upstairs floor tile with nothing on it goes back to open air
+   if(!wt&&lvOf(y)){if(FLOORS[W.floor[i]].air||W.objAt[i]||W.stairKeep.has(i)||occupied(x,y)||G.objects.some(o=>o.def.rug&&x>=o.x&&x<o.x+o.def.w&&y>=o.y&&y<o.y+o.def.h))continue;
+    G.money+=Math.round((FLOORS[W.floor[i]].p||0)*.5);W.floor[i]='air';n++;continue;}
+   if(!wt)continue;
+   const nb0=[[x,y+1],[x,y-1],[x-1,y],[x+1,y]].find(([a,b])=>inMap(a,b)&&!W.wt[I(a,b)]&&!FLOORS[W.floor[I(a,b)]].out);
+   if(!lvOf(y)&&builtAbove(x,y)&&!nb0){held++;continue;}
+   const dc=W.decor[i];if(dc){if(dc.type==='painting')G.inv.push({id:uid('v'),kind:'painting',title:dc.state.title||'Painting',art:dc.state.art,value:dc.state.value||100});else G.money+=Math.round(dc.price*.7);removeObject(dc);}
+   G.money+=Math.round((wt===1?BUILD_COST.wall:wt===2?BUILD_COST.door:BUILD_COST.window)*.5);W.wt[i]=0;const nb=nb0;W.floor[i]=nb?W.floor[I(nb[0],nb[1])]:lvOf(y)?'air':(isOutdoor(x,y+1)?'grass':W.floor[i]);n++;}
+  if(held)toast('Something upstairs rests on that wall. Take down what is above it first.','wall');
   if(n){refreshWorld();repathAll();sfx('build');UI.dirty=true;}},
- walkway(x,y){if(roomOf(x,y+1)||!roomOf(x,y-1))return;const L=[];for(let j=y+1;j<SIDEY;j++){const i=I(x,j);if(W.floor[i]==='path')break;if(W.wt[i]||W.floor[i]!=='grass'||W.objAt[i])return;L.push(i);}
+ walkway(x,y){if(lvOf(y)||roomOf(x,y+1)||!roomOf(x,y-1))return;const L=[];for(let j=y+1;j<SIDEY;j++){const i=I(x,j);if(W.floor[i]==='path')break;if(W.wt[i]||W.floor[i]!=='grass'||W.objAt[i])return;L.push(i);}
   for(const i of L)W.floor[i]='path';if(L.length)W.groundDirty=true;},
  roomCross(per){const ins=new Set();for(const[x,y]of per){if(!inMap(x,y))continue;const i=I(x,y);if(!W.wt[i]&&W.room[i]>=0)ins.add(W.room[i]);}
   for(const r of ins)for(const[x,y]of per){if(!inMap(x,y))continue;const i=I(x,y);if(!W.wt[i]&&W.room[i]!==r)return true;}return false;},
  isPlant(o){return!!(o&&o.def.out&&o.def.decor);},
  clearPlants(list){if(!list.length)return;let v=0;for(const o of list){v+=Math.round((o.price||o.def.p)*.7);removeObject(o);}G.money+=v;refreshWorld();toast(`Cleared ${list.length===1?'a plant':list.length+' plants'} to make room (+${money(v)})`,'leaf');},
  roomBlocked(x,y){if(!inLot(x,y))return true;const i=I(x,y);if(W.wt[i])return false;const f=W.floor[i];if(f==='road'||f==='side')return true;if(W.objAt[i]&&!this.isPlant(W.objAt[i]))return true;return G.objects.some(o=>o.def.rug&&x>=o.x&&x<o.x+o.def.w&&y>=o.y&&y<o.y+o.def.h);},
- drawWorld(b){_g=b;b.fillStyle='rgba(255,255,255,.09)';for(let x=0;x<=MW;x++)b.fillRect(x*T,0,1,LOTH*T);for(let y=0;y<=LOTH;y++)b.fillRect(0,y*T,MW*T,1);
+ drawWorld(b){_g=b;const r0=R.lv?UP:0;b.fillStyle='rgba(255,255,255,.09)';for(let x=0;x<=MW;x++)b.fillRect(x*T,r0*T,1,LOTH*T);for(let y=0;y<=LOTH;y++)b.fillRect(0,(r0+y)*T,MW*T,1);
   const p=this.placing;if(p){const d=defFor(p.type,p.rot);const o={type:p.type,def:d,x:p.x,y:p.y,rot:p.rot,variant:p.variant,state:p.inv?{art:p.inv.art}:{},users:{}};const ok=canPlace(p.type,p.x,p.y,p.rot,p.moving)===true;
    b.globalAlpha=.85;if(d.rug)drawRug(b,o,p.x*T,p.y*T);else if(d.wall){const[c,g]=mkc(14,12);drawWallDecor(g,o,0,0);b.drawImage(c,p.x*T+1,p.y*T-12);}else{const sp=objSprites(o);if(sp){b.drawImage(sp.base.c,p.x*T+sp.base.ox,p.y*T+sp.base.oy);if(sp.top)b.drawImage(sp.top.c,p.x*T+sp.top.ox,p.y*T+sp.top.oy);}}b.globalAlpha=1;
    b.fillStyle=ok?'rgba(95,200,90,.35)':'rgba(230,70,60,.4)';if(d.wall)b.fillRect(p.x*T,p.y*T-14,T,T);else b.fillRect(p.x*T,p.y*T,d.w*T,d.h*T);
@@ -102,12 +121,12 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
 
 // ---------- input ----------
 const IN={ptrs:new Map(),pan:false,pinch:null,downAt:0,sx:0,sy:0,cx:0,cy:0,mode:null,errShown:false};
-function hitSim(wx,wy){let best=null;for(const s of G.people){if(!s.onLot)continue;const lying=s.inObj&&s.inObj.sl&&s.inObj.sl.lie,top=lying?s.y-17:s.y-27,bot=lying?s.y-2:s.y+3;if(wx>=s.x-7&&wx<=s.x+7&&wy>=top&&wy<=bot&&(!best||s.y>best.y))best=s;}return best;}
+function hitSim(wx,wy){let best=null;for(const s of G.people){if(!s.onLot||lvOf(s.ty())!==R.lv)continue;const lying=s.inObj&&s.inObj.sl&&s.inObj.sl.lie,top=lying?s.y-17:s.y-27,bot=lying?s.y-2:s.y+3;if(wx>=s.x-7&&wx<=s.x+7&&wy>=top&&wy<=bot&&(!best||s.y>best.y))best=s;}return best;}
 function hitItem(wx,wy){for(const it of G.items){const o=G.objects.find(x=>x.id===it.surf);const x=it.x*T+8,y=it.y*T+(it.kind==='puddle'?8:o&&o.def.table?1:-1);if(Math.abs(wx-x)<=6&&wy>=y-5&&wy<=y+6)return it;}return null;}
 function alphaAt(spr,x,y){if(!spr.a)spr.a=spr.c.getContext('2d').getImageData(0,0,spr.c.width,spr.c.height).data;return spr.a[(y*spr.c.width+x)*4+3]>40;}
 function hitObject(wx,wy,buy){let rug=null;const L=G.objects.slice().sort((a,b)=>(b.y+b.def.h)-(a.y+a.def.h));
  for(const o of L){const d=o.def;if(!buy&&!d.acts)continue;
-  if(d.wall){if(!buy)continue;if(wx>=o.x*T&&wx<o.x*T+T&&wy>=o.y*T-14&&wy<o.y*T)return o;continue;}
+  if(d.wall){if(!buy||R.walls==='down')continue;if(wx>=o.x*T&&wx<o.x*T+T&&wy>=o.y*T-14&&wy<o.y*T)return o;continue;}
   if(d.rug){if(buy&&wx>=o.x*T&&wx<(o.x+d.w)*T&&wy>=o.y*T&&wy<(o.y+d.h)*T)rug=rug||o;continue;}
   const sp=objSprites(o);if(!sp)continue;const lx=Math.floor(wx-(o.x*T+sp.base.ox)),ly=Math.floor(wy-(o.y*T+sp.base.oy));
   if(lx<0||ly<0||lx>=sp.base.c.width||ly>=sp.base.c.height)continue;if(alphaAt(sp.base,lx,ly)||(sp.top&&alphaAt(sp.top,lx,ly)))return o;}
@@ -176,7 +195,8 @@ function initInput(){const c=R.cv;
   else if(k==='+'||k==='='){if(TV.on)TV.zoomStep(1);else zoomStep(1);}else if(k==='-'||k==='_'){if(TV.on)TV.zoomStep(-1);else zoomStep(-1);}
   else if(k==='r'&&BB.placing&&!busy){const p=BB.placing,d=CATALOG[p.type];if(turnsOf(d)){p.rot=nextRot(d,p.rot);BB.renderPlaceBar();sfx('click');}else toast(`The ${d.n.toLowerCase()} only goes one way`,'frown');}
   else if(k==='Enter'&&BB.placing&&!busy){BB.confirm();e.preventDefault();}
-  else if(k==='h'&&!busy&&!TV.on&&G.started){toggleWalls();}});
+  else if(k==='h'&&!busy&&!TV.on&&G.started){toggleWalls();}
+  else if((k==='PageUp'||k==='PageDown')&&!busy&&!TV.on&&G.started){setLevel(k==='PageUp'?1:0);e.preventDefault();}});
  window.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;DESK.keys.delete(k);});
 }
 

@@ -137,7 +137,7 @@ const WISH_T={
  promo:{gen:s=>(!s.job||s.job.level>=4)?null:{lv:s.job.level+1,txt:'Get a promotion',pts:500+s.job.level*250},chk:(s,w)=>s.job&&s.job.level>=w.lv},
  friend:{gen:s=>{const n=friendCount(s);return{n:n+1,txt:n?'Make another friend':'Make a friend',pts:350+n*100};},chk:(s,w)=>friendCount(s)>=w.n},
  money:{gen:()=>{const t=Math.ceil((G.money+1500)/500)*500;return{t,txt:`Have ${money(t)} in the bank`,pts:Math.round(200+t/40)};},chk:(s,w)=>G.money>=w.t},
- buy:{gen:()=>{const c=pick(CATS);return{cat:c[0],txt:`Buy something new: ${c[1]}`,pts:250};},ev:'buy'},
+ buy:{gen:()=>{const c=pick(CATS.filter(c=>c[0]!=='stairs'));return{cat:c[0],txt:`Buy something new: ${c[1]}`,pts:250};},ev:'buy'},
  meal:{gen:()=>({txt:'Cook a great meal',pts:300}),ev:'meal'},
  painting:{gen:s=>(G.objects.some(o=>o.type==='easel')||s.has('artistic'))?{txt:'Finish a painting',pts:400}:null,ev:'painting'},
  harvest:{gen:()=>G.objects.some(o=>o.def.plot&&o.state.crop)?{txt:'Harvest something from the garden',pts:300}:null,ev:'harvest'},
@@ -228,13 +228,14 @@ function loadGame(d){
   weather:d.weather||'clear',freeWill:d.freeWill||'full',settings:Object.assign({music:true,sfx:true,smooth:true},d.settings||{}),stats:d.stats||{},day:d.day!=null?d.day:dayOf(d.time),party:null,lot:d.lot||'cottage',fresh:!!d.fresh,tut:d.tut||{done:{harts:1}},town:d.town||{seed:2611},home:d.home||null,fish:d.fish||{},ext:Object.assign(defaultExt(),d.ext||{})});
  TOWN=null;ensureTown();applyTownOverrides();
  UID=Math.max(UID,d.uid||1000);
- for(let i=0;i<N_TILES;i++){W.floor[i]=FCODE[d.map.f[i]]||'grass';W.wt[i]=+d.map.w[i]||0;W.wp[i]=WP_KEYS[(d.map.p.charCodeAt(i)||97)-97]||'cream';}
+ // saves from before the upstairs stop at N_TILES, and everything past that is open air
+ for(let i=0;i<N_ALL;i++){W.floor[i]=FCODE[d.map.f[i]]||(i<N_TILES?'grass':'air');W.wt[i]=+d.map.w[i]||0;W.wp[i]=WP_KEYS[(d.map.p.charCodeAt(i)||97)-97]||'cream';}
  for(const o of d.objects)addObject(o.type,o.x,o.y,{id:o.id,rot:o.rot,variant:o.variant,state:o.state||{},price:o.price});
  G.items=(d.items||[]).filter(i=>i&&i.kind);
  G.people=d.people.map(p=>{const s=new Sim(p);if(s.role!=='household'){s.onLot=false;s.visit=null;if(s.away&&s.away.kind!=='home')s.away=null;}else if(s.onLot&&!s.away)s.place(p.tx,p.ty);return s;});
  refreshWorld();for(const s of household())if(s.onLot&&!s.away&&!freeTile(s.tx(),s.ty())){const[x,y]=nearestFree(s.tx(),s.ty());s.place(x,y);}
  if(!personById(G.sel)||personById(G.sel).role!=='household')G.sel=household()[0]&&household()[0].id;
- G.timers=G.timers.filter(t=>t.type!=='partyEnd'&&t.type!=='party');G.started=true;UI.dirty=true;W.groundDirty=true;if(R.cv)setWallsUp(!!G.settings.wallsUp);
+ G.timers=G.timers.filter(t=>t.type!=='partyEnd'&&t.type!=='party');G.started=true;UI.dirty=true;W.groundDirty=true;if(R.cv){setWalls(savedWalls());setLevel(0,true);}
 }
 let lastSave=0;
 function autosave(force){if(!G.started||SLOT.hold)return;const now=performance.now();if(!force&&now-lastSave<20000)return;lastSave=now;let d;

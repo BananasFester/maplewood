@@ -38,6 +38,7 @@ Most checks are printed values rather than asserts, so skim the output for anyth
 | `music_daynight.py` | Music player and day/night changes |
 | `touch_longpress.py` | Press-and-hold tooltips and tap menus |
 | `pinch_zoom.py` | Pinch zoom on the lot |
+| `second_story.py` | Building upstairs and its rules, stairs, walking up and down, a bed upstairs, the floor buttons, saves |
 | `turning_and_outside.py` | Turning furniture, no using things through walls, the shower blur, walls up and the Outside tool, lights at night, Male / Female |
 | `start_menu.py` | The start menu: first visit, continuing a save, the new game step, Main menu, three traits each |
 | `save_slots.py` | One save per household: a second household, switching, old saves, deleting, the limit; the small tour card in Buy mode |

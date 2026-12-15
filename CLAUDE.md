@@ -42,9 +42,25 @@ together and the rules that keep it working.
   compact layout.
 - People have a body type, `app.body` ('f' or 'm'). Older saves and generated townsfolk have
   none, so always read it through `bodyOf(app)`.
-- Walls up (`R.wallsUp`, saved in `G.settings`) raises every wall and draws a roof per building
+- Walls have three views, `R.walls` = 'down', 'cut' or 'up' (`setWalls`, saved as `G.settings.walls`;
+  older saves load as cutaway). `wallTall(i)` says how high a wall stands right now: all low when
+  down, all full height when up, and in cutaway full height except in front of a room (`W.cut`,
+  worked out in `computeTall`). Read wall heights through `wallTall`, not `W.tall`. `R.wallsUp`
+  is still set for walls up, which raises every wall and draws a roof per building
   (`roofList`, `drawRoof` in `06_render.js`). The outside look is `G.ext` (siding, roof,
   shutters, door), saved with the game and reset when the household moves.
+
+- A second story: the upstairs is kept in the same grid, LOTH rows starting at row `UP` (below the
+  street, with one empty row between), so walls, rooms, objects and pathfinding work there unchanged.
+  `lvOf(y)` says which floor a tile row is on. Open space up there is the floor `air`, which blocks
+  walking and placing. Loops over the whole grid use `N_ALL` (`N_TILES` is the ground floor only)
+  and rows up to `MHA`. Upstairs building has to sit on the house below (`supported`); a ground
+  tile with something above it (`builtAbove`) keeps an indoor floor. Stairs (`stairInfo`) link the
+  tile in front of the bottom step to the tile past the top one upstairs; `buildPortals` turns them
+  into links for `findPath` and `distField`, and `moveAlong` steps straight across the floors.
+  The camera looks at one floor, `R.lv` (`setLevel`, the `#floors` buttons, Page Up / Page Down).
+  The other floor is drawn shifted by `LVD` (`lvOff`), so the upstairs sits a story above the
+  ground floor; walls up shows every floor with the roof on top (`layersShown`).
 
 ## The town
 

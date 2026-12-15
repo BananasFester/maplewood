@@ -2,9 +2,9 @@
 function hasFrontDoor(){for(let y=0;y<LOTH;y++)for(let x=0;x<MW;x++){if(W.wt[I(x,y)]!==2)continue;
   if((isOutdoor(x,y-1)&&isInt(x,y+1))||(isInt(x,y-1)&&isOutdoor(x,y+1))||(isOutdoor(x-1,y)&&isInt(x+1,y))||(isInt(x-1,y)&&isOutdoor(x+1,y)))return true;}return false;}
 // tiles the household can walk to right now (doors count, walls and furniture do not)
-function reachMap(){const seen=new Uint8Array(N_TILES),q=[];const seed=(x,y)=>{if(!inMap(x,y))return;const i=I(x,y);if(W.block[i]||seen[i])return;seen[i]=1;q.push(i);};
+function reachMap(){const seen=new Uint8Array(N_ALL),q=[];const seed=(x,y)=>{if(!inMap(x,y))return;const i=I(x,y);if(W.block[i]||seen[i])return;seen[i]=1;q.push(i);};
  const hh=household().filter(s=>s.onLot&&!s.away);if(hh.length)for(const s of hh){const[x,y]=nearestFree(s.tx(),s.ty());seed(x,y);}else seed(13,SIDEY-1);
- while(q.length){const c=q.pop(),x=c%MW,y=(c/MW)|0;seed(x+1,y);seed(x-1,y);seed(x,y+1);seed(x,y-1);}return seen;}
+ while(q.length){const c=q.pop(),x=c%MW,y=(c/MW)|0;seed(x+1,y);seed(x-1,y);seed(x,y+1);seed(x,y-1);const pl=W.portals.get(c);if(pl)for(const p of pl)seed(p.to%MW,(p.to/MW)|0);}return seen;}
 function canReach(o,seen){const d=o.def,ok=(x,y)=>inMap(x,y)&&seen[I(x,y)]&&sameSide(o,x,y);
  for(let x=o.x;x<o.x+d.w;x++)if(ok(x,o.y-1)||ok(x,o.y+d.h))return true;for(let y=o.y;y<o.y+d.h;y++)if(ok(o.x-1,y)||ok(o.x+d.w,y))return true;return false;}
 function homeChecks(){const hh=Math.max(1,household().length),acts=(d,a)=>!!(d.acts&&d.acts.includes(a)),seen=reachMap();
@@ -85,12 +85,15 @@ const TUT={el:null,ring:null,orders:0,tipped:false,base:{},acc:0,sig:'',
   const shop=G.mode==='buy'||G.mode==='build';el.classList.toggle('shop',shop);
   el.classList.toggle('aside',shop&&!!(BB.placing||BB.drag));this.ring.classList.toggle('aside',shop&&!!(BB.placing||BB.drag));
   if(shop){const rs=s=>{const e=$(s);return e&&!e.classList.contains('hidden')&&!e.classList.contains('away')?e.getBoundingClientRect():null;};
-   const L=['#clock','#speed'].map(rs).filter(Boolean),Rt=['#moneyPill','#menuBtn','#zoom'].map(rs).filter(Boolean);
-   const lx=Math.max(8,...L.map(r=>r.right))+8,rx=Math.min(innerWidth-8,...Rt.map(r=>r.left))-8,hb=Math.max(0,...L.concat(Rt).map(r=>r.bottom));
+   const L=['#clock','#speed'].map(rs).filter(Boolean),Rt=['#moneyPill','#menuBtn','#zoom'].map(rs).filter(Boolean),fl=rs('#floors');
+   // the floor buttons sit left of the zoom pill on short screens (keep the card clear of them) and under it otherwise (the card narrows below)
+   const lx=Math.max(8,...L.map(r=>r.right))+8,rx=Math.min(innerWidth-8,...Rt.concat(fl&&fl.width?[fl]:[]).map(r=>r.left))-8,hb=Math.max(0,...L.concat(Rt).map(r=>r.bottom));
    const panel=rs(G.mode==='buy'?'#buy':'#build'),floor=panel?panel.top-8:innerHeight-8;
    if(rx-lx>=300){const w=Math.min(440,rx-lx);el.style.left=Math.round(lx+(rx-lx-w)/2)+'px';el.style.width=w+'px';el.style.top='calc(env(safe-area-inset-top,0px) + 8px)';el.style.maxHeight=Math.max(120,Math.round(floor-8))+'px';}
    else{el.style.left='calc(env(safe-area-inset-left,0px) + 8px)';el.style.top=Math.round(hb+8)+'px';el.style.maxHeight=Math.max(120,Math.round(floor-hb-16))+'px';
-    const md=rs('#modes');el.style.width='min(440px,calc(100vw - 16px))';if(md&&el.getBoundingClientRect().bottom>md.top-8)el.style.width='min(440px,calc(100vw - 76px))';}}
+    // full width, unless that would cover the right-hand column: the mode buttons, or the floor buttons once there is an upstairs
+    const md=rs('#modes'),fb=rs('#floors');el.style.width='min(440px,calc(100vw - 16px))';const cr=el.getBoundingClientRect();
+    if((md&&cr.bottom>md.top-8)||(fb&&fb.width&&cr.bottom>fb.top-8&&cr.top<fb.bottom+8))el.style.width='min(440px,calc(100vw - 76px))';}}
   else if(wide){el.style.left='50%';el.style.transform='translateX(-50%)';el.style.top=`calc(env(safe-area-inset-top,0px) + ${innerHeight<560?60:110}px)`;el.style.width=`min(420px,calc(100vw - ${innerWidth>=980?460:innerWidth>=760?300:16}px))`;}
   else{el.style.left='calc(env(safe-area-inset-left,0px) + 8px)';el.style.width='min(440px,calc(100vw - 76px))';
    if(st.pos==='top')el.style.top='calc(env(safe-area-inset-top,0px) + 118px)';

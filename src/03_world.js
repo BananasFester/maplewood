@@ -1,13 +1,21 @@
 // ================= WORLD: map, objects, rooms, pathfinding =================
-const N_TILES=MW*MH;
-const W={floor:new Array(N_TILES).fill('grass'),wt:new Uint8Array(N_TILES),wp:new Array(N_TILES).fill('cream'),tall:new Uint8Array(N_TILES),open:new Uint8Array(N_TILES),
- block:new Uint8Array(N_TILES),objAt:new Array(N_TILES).fill(null),decor:new Array(N_TILES).fill(null),room:new Int16Array(N_TILES).fill(-1),rooms:[],ground:null,groundDirty:true};
+// N_TILES is the ground floor with the street; N_ALL adds the empty row and the upstairs (see UP in 01_core.js)
+const N_TILES=MW*MH,N_ALL=MW*MHA;
+const W={floor:new Array(N_ALL).fill('grass'),wt:new Uint8Array(N_ALL),wp:new Array(N_ALL).fill('cream'),tall:new Uint8Array(N_ALL),cut:new Uint8Array(N_ALL),open:new Uint8Array(N_ALL),
+ block:new Uint8Array(N_ALL),objAt:new Array(N_ALL).fill(null),decor:new Array(N_ALL).fill(null),room:new Int16Array(N_ALL).fill(-1),rooms:[],ground:null,ground2:null,groundDirty:true,
+ portals:new Map(),stairKeep:new Map(),hasUp:false};
+for(let i=N_TILES;i<N_ALL;i++)W.floor[i]='air';
 const I=(x,y)=>x+y*MW;
-const inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH;
+const inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MHA;
 const isWall=(x,y)=>inMap(x,y)&&W.wt[I(x,y)]>0;
 function isInt(x,y){if(!inMap(x,y))return false;const i=I(x,y);return !W.wt[i]&&!FLOORS[W.floor[i]].out;}
 function isOutdoor(x,y){if(!inMap(x,y))return true;const i=I(x,y);return !W.wt[i]&&!!FLOORS[W.floor[i]].out;}
-function inLot(x,y){return x>=0&&y>=0&&x<MW&&y<LOTH;}
+function inLot(x,y){return x>=0&&x<MW&&((y>=0&&y<LOTH)||(y>=UP&&y<MHA));}
+// an upstairs tile needs the house below it: a wall or an indoor floor on the ground floor
+function holdsUp(x,y){return W.wt[I(x,y)]>0||isInt(x,y);}
+function supported(x,y){return y<UP||holdsUp(x,y-UP);}
+// is anything built upstairs over this ground tile?
+function builtAbove(x,y){if(y>=UP||!inMap(x,y))return false;const i=I(x,y+UP);return W.wt[i]>0||!FLOORS[W.floor[i]].air;}
 function objAt(x,y){return inMap(x,y)?W.objAt[I(x,y)]:null;}
 function wallDecorAt(x,y){return inMap(x,y)?W.decor[I(x,y)]:null;}
 
@@ -48,9 +56,9 @@ function lotPlan(key){if(key==='cottage')return starterPlan();const P=blankPlan(
   for(let x=7;x<=20;x++)P.wp[I(x,5)]=x<=13?'sage':x<=16?'tile':'dusk';
   O.push(['tree',2,2],['tree',25,2],['tree',25,16],['tree',2,16],['bush',8,15],['bush',19,15],['flowers',9,15],['flowers',10,15],['flowers',16,15],['flowers',17,15],['lantern',12,16],['lantern',14,16]);}
  return P;}
-function applyPlan(P){W.wt.set(P.wt);for(let i=0;i<N_TILES;i++){W.floor[i]=P.fl[i];W.wp[i]=P.wp[i];}}
+function applyPlan(P){W.wt.fill(0);W.wt.set(P.wt);for(let i=0;i<N_ALL;i++){W.floor[i]=i<N_TILES?P.fl[i]:'air';W.wp[i]=i<N_TILES?P.wp[i]:'cream';}}
 function loadStarterMap(){applyPlan(starterPlan());refreshWorld();}
-function loadLot(key){if(key==='cottage'){loadStarterMap();furnishStarter();return;}
+function loadLot(key){setLevel(0,true);if(key==='cottage'){loadStarterMap();furnishStarter();return;}
  const P=lotPlan(key);applyPlan(P);refreshWorld();for(const[t,x,y,o]of P.objs)addObject(t,x,y,Object.assign({},o||{}));for(const o of G.objects)o.bought=1;}
 // little map used on the lot picker
 function lotPreview(key,s){s=s||6;const P=lotPlan(key),[c,g]=mkc(MW*s,MH*s);
@@ -67,24 +75,45 @@ function lotPreview(key,s){s=s||6;const P=lotPlan(key),[c,g]=mkc(MW*s,MH*s);
   else if(t==='streetlamp'||t==='lantern'){g.fillStyle='#f3cf63';g.beginPath();g.arc(cx,cy,s*.25,0,7);g.fill();}
   else if(!d.wall){g.fillStyle=d.rug?'rgba(180,90,70,.55)':'#a7795a';g.fillRect(x*s+1,y*s+1,d.w*s-2,d.h*s-2);}}
  return c;}
-function computeTall(){
- for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=I(x,y);if(!W.wt[i]){W.tall[i]=0;continue;}
+function computeTall(){W.hasUp=false;for(let i=N_TILES;i<N_ALL;i++)if(W.wt[i]||!FLOORS[W.floor[i]].air){W.hasUp=true;break;}
+ for(let y=0;y<MHA;y++)for(let x=0;x<MW;x++){const i=I(x,y);if(!W.wt[i]){W.tall[i]=0;continue;}
   const hz=isWall(x-1,y)||isWall(x+1,y);
-  W.tall[i]=(hz&&isOutdoor(x,y-1)&&(isInt(x,y+1)||isInt(x-1,y+1)||isInt(x+1,y+1)))?1:0;}
+  W.tall[i]=(hz&&isOutdoor(x,y-1)&&(isInt(x,y+1)||isInt(x-1,y+1)||isInt(x+1,y+1)))?1:0;
+  // cutaway: a wall stays up unless it would stand in front of a room (the floor just above it on screen)
+  W.cut[i]=(isInt(x,y-1)||(hz&&(isInt(x-1,y-1)||isInt(x+1,y-1))))?0:1;}
 }
 function indexObjects(){
  W.objAt.fill(null);W.decor.fill(null);
  for(const o of G.objects){if(o.def.wall){W.decor[I(o.x,o.y)]=o;continue;}if(o.def.rug)continue;
-  for(let dy=0;dy<o.def.h;dy++)for(let dx=0;dx<o.def.w;dx++)if(inMap(o.x+dx,o.y+dy))W.objAt[I(o.x+dx,o.y+dy)]=o;}
- rebuildBlock();
+  for(let dy=0;dy<o.def.h;dy++)for(let dx=0;dx<o.def.w;dx++)if(inMap(o.x+dx,o.y+dy))W.objAt[I(o.x+dx,o.y+dy)]=o;
+  // stairs also fill the opening above them upstairs
+  if(o.def.stairs)for(const[sx,sy]of stairInfo(o).steps)if(inMap(sx,sy+UP))W.objAt[I(sx,sy+UP)]=o;}
+ rebuildBlock();buildPortals();
 }
-function rebuildBlock(){for(let i=0;i<N_TILES;i++){const t=W.wt[i];W.block[i]=(t===1||t===3||W.objAt[i])?1:0;}}
-function refreshWorld(){computeTall();indexObjects();computeRooms();W.groundDirty=true;WALL_SPR.clear();OBJ_SPR.clear();}
+function rebuildBlock(){for(let i=0;i<N_ALL;i++){const t=W.wt[i];W.block[i]=(t===1||t===3||W.objAt[i]||FLOORS[W.floor[i]].air)?1:0;}}
+// ---------- stairs ----------
+// The bottom step is on the side the stairs face (o.rot, like furniture). People step on from the tile in front of it
+// (foot, ground floor) and step off past the top step (head, upstairs). steps runs from the bottom step to the top one.
+function stairInfo(o){const d=o.def,r=o.rot||0,[vx,vy]=FVEC[r],t=[];
+ for(let dy=0;dy<d.h;dy++)for(let dx=0;dx<d.w;dx++)t.push([o.x+dx,o.y+dy]);
+ t.sort((a,b)=>(b[0]*vx+b[1]*vy)-(a[0]*vx+a[1]*vy));const bot=t[0],top=t[t.length-1];
+ return{steps:t,foot:[bot[0]+vx,bot[1]+vy],head:[top[0]-vx,top[1]-vy+UP]};}
+// links for pathfinding: foot <-> head, with the steps walked on the way (up the stairs, or down through the opening)
+function buildPortals(){W.portals=new Map();W.stairKeep=new Map();
+ for(const o of G.objects){if(!o.def.stairs)continue;const si=stairInfo(o),[fx,fy]=si.foot,[hx,hy]=si.head;if(!inLot(fx,fy)||!inLot(hx,hy))continue;
+  const a=I(fx,fy),b=I(hx,hy),cost=si.steps.length+1.5;W.stairKeep.set(a,o);W.stairKeep.set(b,o);
+  const add=(from,to,via)=>{if(!W.portals.has(from))W.portals.set(from,[]);W.portals.get(from).push({to,cost,via});};
+  add(a,b,si.steps.map(([x,y])=>[x,y]));add(b,a,si.steps.slice().reverse().map(([x,y])=>[x,y+UP]));}}
+// put the walk over the steps into a path wherever it takes the stairs
+function withStairs(start,p){if(!W.portals.size)return p;const out=[];let prev=start;
+ for(const n of p){const i=I(n[0],n[1]);const pl=W.portals.get(prev);const hop=pl&&lvOf(n[1])!==lvOf((prev/MW)|0)&&pl.find(q=>q.to===i);if(hop)for(const v of hop.via)out.push(v);out.push(n);prev=i;}
+ return out;}
+function refreshWorld(){computeTall();indexObjects();computeRooms();W.groundDirty=true;WALL_SPR.clear();OBJ_SPR.clear();syncFloors();}
 
 // rooms & decor
 function computeRooms(){
  W.room.fill(-1);W.rooms=[];
- for(let y=0;y<LOTH;y++)for(let x=0;x<MW;x++){const i=I(x,y);if(W.room[i]>=0||!isInt(x,y))continue;
+ for(let y=0;y<MHA;y++)for(let x=0;x<MW;x++){if(!inLot(x,y))continue;const i=I(x,y);if(W.room[i]>=0||!isInt(x,y))continue;
   const id=W.rooms.length,tiles=[],st=[i];W.room[i]=id;
   while(st.length){const c=st.pop();tiles.push(c);const cx=c%MW,cy=(c/MW)|0;
    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy;if(!inMap(nx,ny))continue;const ni=I(nx,ny);if(W.room[ni]>=0||!isInt(nx,ny))continue;W.room[ni]=id;st.push(ni);}}
@@ -95,7 +124,7 @@ function roomDecorAll(){
  for(const r of W.rooms)r.decor=0;
  for(const o of G.objects){const d=o.def;let v=d.decor||0;if(!v)continue;
   let tx=o.x,ty=o.y+(d.h-1);if(d.wall)ty=o.y+1;const ri2=inMap(tx,ty)?W.room[I(tx,ty)]:-1;if(ri2>=0)W.rooms[ri2].decor+=v;}
- for(let y=0;y<LOTH;y++)for(let x=0;x<MW;x++)if(W.wt[I(x,y)]===3){for(const[dx,dy]of[[0,1],[0,-1],[1,0],[-1,0]]){const r=inMap(x+dx,y+dy)?W.room[I(x+dx,y+dy)]:-1;if(r>=0){W.rooms[r].decor+=.75;break;}}}
+ for(let y=0;y<MHA;y++)for(let x=0;x<MW;x++)if(W.wt[I(x,y)]===3){for(const[dx,dy]of[[0,1],[0,-1],[1,0],[-1,0]]){const r=inMap(x+dx,y+dy)?W.room[I(x+dx,y+dy)]:-1;if(r>=0){W.rooms[r].decor+=.75;break;}}}
  for(const it of G.items||[])if(it.kind==='dirty'||it.kind==='puddle'){const r=W.room[I(it.x,it.y)];if(r>=0)W.rooms[r].decor-=1.5;}
 }
 function roomOf(x,y){const r=inMap(x,y)?W.room[I(x,y)]:-1;return r>=0?W.rooms[r]:null;}
@@ -113,19 +142,22 @@ function findPath(sx,sy,tx,ty,adj){
  if(sx===tx&&sy===ty&&!adj)return[];
  const goal=I(tx,ty),start=I(sx,sy);
  if(!adj&&W.block[goal])return null;
- const g=new Float32Array(N_TILES).fill(1e9),came=new Int32Array(N_TILES).fill(-1),closed=new Uint8Array(N_TILES),open=new Heap();
- const hh=(i)=>{const x=i%MW,y=(i/MW)|0,dx=Math.abs(x-tx),dy=Math.abs(y-ty);return Math.max(dx,dy)+.414*Math.min(dx,dy);};
+ const g=new Float32Array(N_ALL).fill(1e9),came=new Int32Array(N_ALL).fill(-1),closed=new Uint8Array(N_ALL),open=new Heap();
+ // across floors a straight-line guess would overestimate (the floors are UP rows apart), so there it only counts columns
+ const hh=(i)=>{const x=i%MW,y=(i/MW)|0,dx=Math.abs(x-tx),dy=lvOf(y)===lvOf(ty)?Math.abs(y-ty):0;return Math.max(dx,dy)+.414*Math.min(dx,dy);};
  g[start]=0;open.push(start,hh(start));
  while(open.size){const cur=open.pop();if(closed[cur])continue;closed[cur]=1;const cx=cur%MW,cy=(cur/MW)|0;
   const atGoal=cur===goal&&!adj, nearGoal=adj&&Math.max(Math.abs(cx-tx),Math.abs(cy-ty))<=1&&!W.block[cur]&&!(cx===tx&&cy===ty&&W.block[cur]);
-  if(atGoal||nearGoal){const p=[];let c=cur;while(c!==start&&c>=0){p.push([c%MW,(c/MW)|0]);c=came[c];}p.reverse();return p;}
-  for(const[dx,dy,cost]of DIRS8){if(!stepOK(cx,cy,dx,dy,adj?-1:goal))continue;const ni=I(cx+dx,cy+dy);const ng=g[cur]+cost+(W.wt[ni]===2?.2:0);if(ng<g[ni]){g[ni]=ng;came[ni]=cur;open.push(ni,ng+hh(ni));}}}
+  if(atGoal||nearGoal){const p=[];let c=cur;while(c!==start&&c>=0){p.push([c%MW,(c/MW)|0]);c=came[c];}p.reverse();return withStairs(start,p);}
+  for(const[dx,dy,cost]of DIRS8){if(!stepOK(cx,cy,dx,dy,adj?-1:goal))continue;const ni=I(cx+dx,cy+dy);const ng=g[cur]+cost+(W.wt[ni]===2?.2:0);if(ng<g[ni]){g[ni]=ng;came[ni]=cur;open.push(ni,ng+hh(ni));}}
+  const pl=W.portals.get(cur);if(pl)for(const q of pl){if(W.block[q.to]||closed[q.to])continue;const ng=g[cur]+q.cost;if(ng<g[q.to]){g[q.to]=ng;came[q.to]=cur;open.push(q.to,ng+hh(q.to));}}}
  return null;
 }
 function distField(sx,sy){
- const d=new Float32Array(N_TILES).fill(Infinity);if(!inMap(sx,sy))return d;const open=new Heap(),s=I(sx,sy);d[s]=0;open.push(s,0);
+ const d=new Float32Array(N_ALL).fill(Infinity);if(!inMap(sx,sy))return d;const open=new Heap(),s=I(sx,sy);d[s]=0;open.push(s,0);
  while(open.size){const cur=open.pop();const cx=cur%MW,cy=(cur/MW)|0;
-  for(const[dx,dy,cost]of DIRS8){if(!stepOK(cx,cy,dx,dy,-1))continue;const ni=I(cx+dx,cy+dy);const nd=d[cur]+cost;if(nd<d[ni]){d[ni]=nd;open.push(ni,nd);}}}
+  for(const[dx,dy,cost]of DIRS8){if(!stepOK(cx,cy,dx,dy,-1))continue;const ni=I(cx+dx,cy+dy);const nd=d[cur]+cost;if(nd<d[ni]){d[ni]=nd;open.push(ni,nd);}}
+  const pl=W.portals.get(cur);if(pl)for(const q of pl){if(W.block[q.to])continue;const nd=d[cur]+q.cost;if(nd<d[q.to]){d[q.to]=nd;open.push(q.to,nd);}}}
  return d;
 }
 function freeTile(x,y){return inMap(x,y)&&!W.block[I(x,y)];}
@@ -154,13 +186,21 @@ function sameSide(o,x,y){return roomAt(o.x,o.y)===roomAt(x,y);}
 function canPlace(type,x,y,rot,ignore){
  const d=defFor(type,rot);
  if(d.wall){if(!inLot(x,y))return'Off the lot';const i=I(x,y);if(W.wt[i]!==1||!W.tall[i])return'Hang on a back wall';const e=W.decor[i];if(e&&e!==ignore)return'Something is already here';return true;}
- for(let dy=0;dy<d.h;dy++)for(let dx=0;dx<d.w;dx++){const tx=x+dx,ty=y+dy;if(!inLot(tx,ty))return'Off the lot';const i=I(tx,ty);
-  if(W.wt[i])return'Blocked by a wall';const f=W.floor[i];if(f==='road'||f==='side')return'Not on the street';
+ if(d.stairs&&lvOf(y))return'Stairs go on the ground floor';
+ for(let dy=0;dy<d.h;dy++)for(let dx=0;dx<d.w;dx++){const tx=x+dx,ty=y+dy;if(!inLot(tx,ty)||lvOf(ty)!==lvOf(y))return'Off the lot';const i=I(tx,ty);
+  if(W.wt[i])return'Blocked by a wall';const f=W.floor[i];if(f==='road'||f==='side')return'Not on the street';if(FLOORS[f].air)return'There is no floor here';
+  const sk=W.stairKeep.get(i);if(sk&&sk!==ignore&&!d.rug)return'Keep the stairs clear';
   if(d.rug){for(const o of G.objects)if(o!==ignore&&o.def.rug&&tx>=o.x&&tx<o.x+o.def.w&&ty>=o.y&&ty<o.y+o.def.h)return'Rugs cannot overlap';continue;}
   const oa=W.objAt[i];if(oa&&oa!==ignore)return'Something is in the way';
   if(doorFront(tx,ty))return'Keep the doorway clear';
   if((d.tree||d.plot)&&!FLOORS[f].out)return'Needs to go outside';}
  if(turnsOf(d)&&d.acts)for(const[fx,fy]of frontTiles(d,x,y,rot)){if(!inLot(fx,fy)||W.wt[I(fx,fy)])return'It would face a wall. Turn it to face the room.';}
+ if(d.stairs){const si=stairInfo({x,y,rot,def:d}),[fx,fy]=si.foot,[hx,hy]=si.head;
+  if(!inLot(fx,fy)||lvOf(fy)||W.wt[I(fx,fy)])return'The bottom step needs room in front. Turn it or move it.';
+  const fo=W.objAt[I(fx,fy)];if(fo&&fo!==ignore)return'Keep the bottom step clear';
+  for(const[sx,sy]of si.steps){const i=I(sx,sy+UP);if(W.wt[i])return'A wall upstairs is in the way';const oa=W.objAt[i];if(oa&&oa!==ignore)return'Something upstairs is in the way';}
+  if(!inLot(hx,hy)||W.wt[I(hx,hy)]||FLOORS[W.floor[I(hx,hy)]].air)return'The top step needs a floor upstairs. Build a room up there first.';
+  const ho=W.objAt[I(hx,hy)];if(ho&&ho!==ignore)return'Something is in the way at the top';}
  return true;
 }
 // tiles directly in front of or behind a door must stay free so people can walk through

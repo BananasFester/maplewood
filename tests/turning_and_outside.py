@@ -52,10 +52,20 @@ async def main():
 
         # 4. walls up, then the Outside tool
         await ev("G.people.forEach(p=>{p.queue=[];p.act=null;});centerHome();setZoom(4);true")
+        print('starts in cutaway', await ev("R.walls"))
+        r = await ev("""(()=>{let up=0,low=0,front=0;for(let y=0;y<LOTH;y++)for(let x=0;x<MW;x++){const i=I(x,y);if(!W.wt[i])continue;if(wallTall(i))up++;else{low++;if(isInt(x,y-1))front++;}}
+            return {up,low,lowInFrontOfRooms:front,pressed:document.querySelector('#zoom [data-z="walls"]').getAttribute('aria-pressed')};})()""")
+        print('cutaway walls', json.dumps(r))
+        await pg.screenshot(path=S+'t3a_cutaway.png')
         await pg.click('#zoom [data-z="walls"]'); await pg.wait_for_timeout(400)
-        print('walls up', await ev("R.wallsUp"), '| roofs', await ev("JSON.stringify(roofList())"))
+        print('walls up', await ev("R.walls"), await ev("R.wallsUp"), '| roofs', await ev("JSON.stringify(roofList())"))
         await pg.screenshot(path=S+'t3_walls_up.png')
+        await pg.click('#zoom [data-z="walls"]'); await pg.wait_for_timeout(400)
+        print('next tap: walls down', await ev("R.walls"), '| any wall up', await ev("W.wt.some((t,i)=>t&&wallTall(i))"))
+        await pg.screenshot(path=S+'t3b_walls_down.png')
         await pg.click('#zoom [data-z="walls"]'); await pg.wait_for_timeout(200)
+        print('next tap: cutaway again', await ev("R.walls"))
+        # the Outside tool goes back to the view it started from
         await pg.click('#modes [data-m="build"]'); await pg.wait_for_timeout(300)
         await pg.click('#build [data-t="ext"]'); await pg.wait_for_timeout(300)
         m0 = await ev("G.money")
@@ -65,7 +75,7 @@ async def main():
         print('exterior', json.dumps(await ev("G.ext")), '| paid', m0 - await ev("G.money"))
         await pg.screenshot(path=S+'t4_outside_tool.png')
         await pg.click('#build [data-t="room"]'); await pg.wait_for_timeout(200)
-        print('walls back down after leaving the tool', not await ev("R.wallsUp"))
+        print('back to cutaway after leaving the tool', await ev("R.walls"))
         saved = await ev("JSON.stringify(serialize().ext)"); print('saved exterior', saved)
 
         # 5. lights at night: a wall sconce, a globe light, string lights and a lamp post
@@ -77,6 +87,8 @@ async def main():
         await pg.screenshot(path=S+'t5_lights_night.png')
         await pg.keyboard.press('h'); await pg.wait_for_timeout(400)
         await pg.screenshot(path=S+'t6_walls_up_night.png')
+        await pg.keyboard.press('h'); await pg.wait_for_timeout(400)
+        await pg.screenshot(path=S+'t6a_walls_down_night.png')
         await pg.keyboard.press('h')
 
         # 6. create-a-sim: Male / Female
@@ -98,9 +110,11 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(1500)
         await pg.tap('#wp'); await pg.wait_for_timeout(500)
         await pg.evaluate("()=>{__ML.TUT.finish();__ML.G.speed=0}")
+        await pg.screenshot(path=S+'t8a_phone_cutaway.png')
         await pg.tap('#zoom [data-z="walls"]'); await pg.wait_for_timeout(500)
         print('phone zoom group', await pg.evaluate("()=>{const r=document.getElementById('zoom').getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),innerWidth]}"))
         await pg.screenshot(path=S+'t8_phone_walls_up.png')
+        await pg.tap('#zoom [data-z="walls"]'); await pg.wait_for_timeout(200)
         await pg.tap('#zoom [data-z="walls"]'); await pg.wait_for_timeout(200)
         await pg.tap('#modes [data-m="buy"]'); await pg.wait_for_timeout(300)
         await pg.tap('#buy [data-c="electronics"]'); await pg.wait_for_timeout(200)

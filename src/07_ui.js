@@ -23,6 +23,7 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
   $('#phoneBtn').innerHTML=`<img class="ico" width="30" height="30" alt="" src="${iconURL('phone')}">`;$('#phoneBtn').onclick=()=>{AU.init();sfx('click');UI.phone();};
   document.querySelectorAll('#speed button').forEach(b=>b.onclick=()=>{AU.init();G.speed=+b.dataset.s;G.skip=false;sfx('click');UI.dirty=true;});
   $('#menuBtn').onclick=()=>{AU.init();sfx('click');UI.menu();};
+  $('#floors').onclick=e=>{const b=e.target.closest('[data-fl]');if(!b)return;sfx('click');AU.init();setLevel(+b.dataset.fl);};
   $('#zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;sfx('click');AU.init();const z=b.dataset.z;if(z==='walls'){if(!TV.on)toggleWalls();return;}if(z==='town'){if(TV.on){if(TV.mode==='pick')TV.cancelPick();else TV.close();}else if(G.started&&!UI.welcomeOn)TV.open('browse');return;}if(TV.on)TV.zoomStep(+z);else zoomStep(+z);};
   $('#skip').onclick=()=>{G.skip=true;sfx('click');$('#skip').classList.add('hidden');};
   $('#queue').onclick=(e)=>{const b=e.target.closest('.qchip');if(!b)return;const s=selSim();if(!s)return;const i=+b.dataset.i;const a=i<0?s.act:s.queue[i];if(a){cancelAct(s,a);sfx('pop');}};
@@ -100,7 +101,7 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
   for(const p of hh){const b=document.createElement('button');b.className='pbtn'+(p.id===G.sel?' sel':'')+(p.away?' away':'');b.dataset.id=p.id;b.dataset.tip='sim:'+p.id;b.style.setProperty('--mood',moodLevel(moodScore(p)).c);b.setAttribute('aria-label','Select '+p.name);b.appendChild(pcanvas(p));
    if(p.away){const bd=document.createElement('span');bd.className='badge';bd.innerHTML=ico(p.away.kind==='work'?'job':p.away.kind==='out'?'map':'fitness',16);b.appendChild(bd);}el.appendChild(b);}},
  // ---------- modes ----------
- setMode(m){if(m===G.mode)return;if(BB.autoWalls&&m!=='build'){BB.autoWalls=0;setWallsUp(false);}
+ setMode(m){if(m===G.mode)return;setTimeout(syncFloors,0);if(BB.autoWalls&&m!=='build'){const w=BB.autoWalls;BB.autoWalls=0;setWalls(w);}
   if(m==='live'&&G.fresh&&G.started){const miss=homeChecks().filter(c=>!c.ok);const go=()=>{G.fresh=false;this.setMode('live');sfx('good');toast(`Welcome home! The ${household()[0].last} household moved in.`,'home');autosave(true);};
    if(miss.length){this.confirm('Move in now?',`Your home is still missing: ${miss.map(c=>esc(c.l.toLowerCase())).join(', ')}. Needs start dropping once the clock runs.`,'Move in anyway',go);return;}G.fresh=false;setTimeout(()=>toast(`Welcome home! The ${household()[0].last} household moved in.`,'home'),50);sfx('good');}
   this.ctxClose();if(m!=='live'&&this.welcomeOn)this.hideWelcome();G.mode=m;$('#sheet').classList.toggle('hidden',m!=='live');$('#buy').classList.toggle('hidden',m!=='buy');$('#build').classList.toggle('hidden',m!=='build');

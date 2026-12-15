@@ -16,8 +16,9 @@ generated town. It runs as a single self-contained web page.
   chat with neighbors, garden, pay the bills at the mailbox.
 - **Build and buy.** Drag out rooms, add doors and windows, paint floors and walls, and furnish
   from a catalog. Most furniture turns to face any way. A front door gets a stone path to the
-  sidewalk. Put the walls up to see the house with its roof on, and pick its siding, roof,
-  shutters and front door.
+  sidewalk. The house button switches between walls down, cutaway (walls up except in front of
+  rooms) and walls up with the roof on, where you pick the siding, roof, shutters and front door.
+  Build a second story on top of the house and add stairs to reach it.
 - **A procedural town.** Every new household gets its own town: streets, a lake, a park, a
   downtown and neighbors. Start on an empty lot, or in a starter home that comes furnished or
   unfurnished. Everything fits the $20,000 starting budget.

@@ -1,5 +1,5 @@
 // ================= RENDER: camera, world drawing, lighting, particles =================
-const R={cv:null,ctx:null,glcv:null,smooth:false,dpr:1,W:0,H:0,Z:0,Zdef:4,Zmin:2,Zmax:10,zt:null,zax:0,zay:0,camX:MW*T/2,camY:12*T,buf:null,bctx:null,bw:0,bh:0,light:null,lctx:null,lw:0,lh:0,glow:null,gctx:null,t:0,marker:null};
+const R={lv:0,cv:null,ctx:null,glcv:null,smooth:false,dpr:1,W:0,H:0,Z:0,Zdef:4,Zmin:2,Zmax:10,zt:null,zax:0,zay:0,camX:MW*T/2,camY:12*T,buf:null,bctx:null,bw:0,bh:0,light:null,lctx:null,lw:0,lh:0,glow:null,gctx:null,t:0,marker:null};
 const PARTS=[],TEXTS=[],AMB={flies:[],bugs:[],rain:[]};
 function initRender(){R.cv=document.getElementById('game');R.ctx=R.cv.getContext('2d');R.glcv=document.getElementById('gl');if(R.glcv)GLS.init(R.glcv);resize();window.addEventListener('resize',resize);
  for(let i=0;i<14;i++)AMB.flies.push({x:rnd()*MW*T,y:rnd()*LOTH*T,p:rnd()*9});for(let i=0;i<3;i++)AMB.bugs.push({x:rnd()*MW*T,y:rnd()*LOTH*T,vx:0,vy:0,p:rnd()*9,c:pick(['#f6d04a','#ffffff','#e27aa6','#9fd3f0'])});}
@@ -19,11 +19,28 @@ function setZoom(z,fx,fy){z=clamp(z,R.Zmin,R.Zmax);if(!R.smooth)z=Math.round(z);
 function zoomTo(z,fx,fy){z=clamp(z,R.Zmin,R.Zmax);if(!R.smooth){R.zt=null;setZoom(z,fx,fy);return;}R.zt=z;R.zax=fx==null?R.W/2:fx;R.zay=fy==null?R.H/2:fy;}
 function zoomStep(dir,fx,fy){if(dir<0&&G.mode==='live'&&G.started&&!UI.welcomeOn&&!UI.modalOpen()&&R.Z<=R.Zmin*1.002&&(R.zt==null||R.zt<=R.Zmin*1.002)){TV.open('browse');return;}if(!R.smooth){zoomTo(Math.round(R.Z)+dir,fx,fy);return;}zoomTo((R.zt!=null?R.zt:R.Z)*Math.pow(1.3,dir),fx,fy);}
 function zoomTick(dt){if(R.zt==null)return;let z=R.Z+(R.zt-R.Z)*(1-Math.exp(-dt*16));if(Math.abs(R.zt-z)<.003*R.zt){z=R.zt;R.zt=null;}setZoom(z,R.zax,R.zay);}
-function clampCam(){const vw=R.W/R.Z,vh=R.H/R.Z,mw=MW*T,mh=MH*T,pad=T*2;
- R.camX=vw>=mw+pad*2?mw/2:clamp(R.camX,vw/2-pad,mw-vw/2+pad);R.camY=vh>=mh+pad*2?mh/2:clamp(R.camY,vh/2-pad-T*2,mh-vh/2+pad+T*4);}
+function clampCam(){const vw=R.W/R.Z,vh=R.H/R.Z,mw=MW*T,mh=MH*T,pad=T*2,b=R.lv?LVD:0,cy=R.camY-b;
+ R.camX=vw>=mw+pad*2?mw/2:clamp(R.camX,vw/2-pad,mw-vw/2+pad);R.camY=b+(vh>=mh+pad*2?mh/2:clamp(cy,vh/2-pad-T*2,mh-vh/2+pad+T*4));}
 function screenToWorld(sx,sy){return{x:R.camX+(sx*R.dpr-R.W/2)/R.Z,y:R.camY+(sy*R.dpr-R.H/2)/R.Z};}
 function worldToScreen(x,y){return{x:(x-R.camX)*R.Z+R.W/2,y:(y-R.camY)*R.Z+R.H/2};}
-function centerOn(x,y){R.camX=x;R.camY=y;clampCam();}
+// centering on something upstairs (a point at or below UP rows) shows the upstairs, anything else the ground floor
+function centerOn(x,y){setLevel(lvAtY(y),true);R.camX=x;R.camY=y;clampCam();}
+
+// ---------- floors ----------
+// The camera looks at one floor, R.lv. World coordinates are the grid's own, so the upstairs is UP rows further down.
+// The other floor is drawn shifted by LVD: the upstairs sits one wall height above the ground floor, like a second story.
+const LVD=UP*T+HT;
+function lvAtY(py){return py>=UP*T-8?1:0;}
+// add to a point on floor L to get where it shows in the current view
+function lvOff(L){return(R.lv-L)*LVD;}
+// walls up shows the whole house with every floor; otherwise the ground floor, plus the upstairs when looking at it
+function layersShown(){return R.wallsUp?(W.hasUp?[0,1]:[0]):R.lv?[0,1]:[0];}
+function lvShown(L){return layersShown().includes(L);}
+function setLevel(lv,quiet){lv=lv?1:0;if(lv===(R.lv||0))return;const was=R.lv;R.camY+=(lv-was)*LVD;R.lv=lv;clampCam();
+ document.body.classList.toggle('upstairs',!!lv);if(BB.drag)BB.cancelDrag();if(BB.placing){const d=CATALOG[BB.placing.type];if(d.stairs&&lv)BB.cancel();else{BB.placing.y+=(lv-was)*UP;BB.renderPlaceBar();}}
+ syncFloors();if(G.mode==='build')BB.renderBuild();UI.dirty=true;if(!quiet)toast(lv?(W.hasUp?'Upstairs':'Upstairs. Build a room up here on top of the house.'):'Ground floor','home');}
+function syncFloors(){const el=document.getElementById('floors');if(!el)return;const show=W.hasUp||R.lv===1||(G.mode==='build'&&G.started);el.classList.toggle('hidden',!show);
+ for(const b of el.querySelectorAll('[data-fl]')){const on=+b.dataset.fl===R.lv;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);}}
 
 // ---------- time of day ----------
 const AMBK=[[0,[74,84,138]],[4.5,[78,86,140]],[5.5,[150,120,150]],[6.5,[238,190,160]],[7.5,[255,240,225]],[9,[255,255,255]],[16.5,[255,255,255]],[17.5,[255,236,210]],[18.5,[250,190,140]],[19.5,[205,135,142]],[20.5,[118,108,166]],[21.5,[80,90,144]],[24,[74,84,138]]];
@@ -52,8 +69,12 @@ function render(dt){
  R.t+=dt;if(W.groundDirty)renderGround();updateFx(dt);zoomTick(dt);
  const Z=R.Z,vw=R.W/Z,vh=R.H/Z,left=R.camX-vw/2,top=R.camY-vh/2,ix=Math.floor(left)-2,iy=Math.floor(top)-2;
  const b=R.bctx;b.setTransform(1,0,0,1,0,0);b.globalAlpha=1;b.globalCompositeOperation='source-over';b.fillStyle=G.season===3?'#c9d4de':'#3d5c3a';b.fillRect(0,0,R.bw,R.bh);
- b.setTransform(1,0,0,1,-ix,-iy);b.drawImage(W.ground,0,0);
- drawGroundItems(b);drawShadows(b);drawSorted(b,ix,iy,vw+6,vh+6);drawParts(b,false);drawWeather(b,ix+2,iy+2,vw,vh);
+ // each floor in turn, ground first; looking upstairs, the ground floor below is dimmed
+ for(const L of layersShown()){const o=lvOff(L);b.setTransform(1,0,0,1,-ix,-iy+o);
+  if(L===0)b.drawImage(W.ground,0,0);else{if(W.ground2)b.drawImage(W.ground2,0,UP*T);for(const s of G.objects)if(s.def.stairs)drawStairwell(b,s);}
+  drawGroundItems(b,L);drawShadows(b,L);drawSorted(b,ix,iy-o,vw+6,vh+6,L);drawParts(b,L);
+  if(L===0&&R.lv===1&&!R.wallsUp){b.setTransform(1,0,0,1,0,0);b.fillStyle='rgba(30,32,58,.5)';b.fillRect(0,0,R.bw,R.bh);}}
+ b.setTransform(1,0,0,1,-ix,-iy);drawWeather(b,ix+2,iy+2,vw,vh);
  if(G.mode!=='live')BB.drawWorld(b);
  const ctx=R.ctx;ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
  const ox=-(left-ix)*Z,oy=-(top-iy)*Z,li=buildLight(ix,iy);
@@ -61,31 +82,46 @@ function render(dt){
  else{ctx.drawImage(R.buf,0,0,R.bw,R.bh,ox,oy,R.bw*Z,R.bh*Z);drawLighting2D(ctx,li,ix,iy,ox,oy);}
  drawOverlays(ctx);
 }
-function drawGroundItems(b){_g=b;for(const it of G.items)if(it.kind==='puddle'){const x=it.x*T+3,y=it.y*T+6;F('rgba(140,200,240,.65)',x+1,y,9,5);F('rgba(140,200,240,.65)',x,y+1,11,3);F('rgba(255,255,255,.6)',x+2,y+1,3,1);}
- if(R.marker&&R.t<R.marker.until){const m=R.marker,k=Math.sin(R.t*8)*1.5;F('rgba(255,255,255,.8)',m.x*T+4,m.y*T+11,8,1);F('rgba(255,255,255,.8)',m.x*T+3,m.y*T+12,10,1);F('#f6d04a',m.x*T+6,m.y*T-2+k,4,5);F('#f6d04a',m.x*T+4,m.y*T+3+k,8,1);F('#f6d04a',m.x*T+5,m.y*T+4+k,6,1);F('#f6d04a',m.x*T+6,m.y*T+5+k,4,1);F('#f6d04a',m.x*T+7,m.y*T+6+k,2,1);}}
-function drawShadows(b){_g=b;
- for(const o of G.objects){if(o.def.tree){const x=o.x*T+8,y=o.y*T+12;b.fillStyle='rgba(20,30,20,.22)';b.fillRect(x-13,y-2,26,5);b.fillRect(x-10,y-3,20,7);}else if(o.def.bush){b.fillStyle='rgba(20,30,20,.18)';b.fillRect(o.x*T+2,o.y*T+11,12,3);}}
- for(const s of G.people){if(!s.onLot||s.inObj)continue;const x=Math.round(s.x),y=Math.round(s.y);b.fillStyle='rgba(30,20,40,.25)';b.fillRect(x-4,y-1,8,3);b.fillRect(x-5,y,10,1);
+function drawGroundItems(b,Lv){_g=b;for(const it of G.items)if(it.kind==='puddle'&&lvOf(it.y)===(Lv||0)){const x=it.x*T+3,y=it.y*T+6;F('rgba(140,200,240,.65)',x+1,y,9,5);F('rgba(140,200,240,.65)',x,y+1,11,3);F('rgba(255,255,255,.6)',x+2,y+1,3,1);}
+ if(R.marker&&R.t<R.marker.until&&lvOf(R.marker.y)===(Lv||0)){const m=R.marker,k=Math.sin(R.t*8)*1.5;F('rgba(255,255,255,.8)',m.x*T+4,m.y*T+11,8,1);F('rgba(255,255,255,.8)',m.x*T+3,m.y*T+12,10,1);F('#f6d04a',m.x*T+6,m.y*T-2+k,4,5);F('#f6d04a',m.x*T+4,m.y*T+3+k,8,1);F('#f6d04a',m.x*T+5,m.y*T+4+k,6,1);F('#f6d04a',m.x*T+6,m.y*T+5+k,4,1);F('#f6d04a',m.x*T+7,m.y*T+6+k,2,1);}}
+function drawShadows(b,Lv){_g=b;Lv=Lv||0;
+ for(const o of G.objects){if(lvOf(o.y)!==Lv)continue;if(o.def.tree){const x=o.x*T+8,y=o.y*T+12;b.fillStyle='rgba(20,30,20,.22)';b.fillRect(x-13,y-2,26,5);b.fillRect(x-10,y-3,20,7);}else if(o.def.bush){b.fillStyle='rgba(20,30,20,.18)';b.fillRect(o.x*T+2,o.y*T+11,12,3);}}
+ for(const s of G.people){if(!s.onLot||s.inObj||lvOf(s.ty())!==Lv)continue;const x=Math.round(s.x),y=Math.round(s.y);b.fillStyle='rgba(30,20,40,.25)';b.fillRect(x-4,y-1,8,3);b.fillRect(x-5,y,10,1);
   if(s.id===G.sel&&G.mode==='live'){const c=moodLevel(moodScore(s)).c;b.fillStyle=c;b.fillRect(x-6,y+1,12,1);b.fillRect(x-7,y,1,1);b.fillRect(x+6,y,1,1);b.fillRect(x-6,y-1,1,1);b.fillRect(x+5,y-1,1,1);}}}
-function drawSorted(b,ix,iy,vw,vh){
- const L=[];const x0=Math.max(0,Math.floor(ix/T)-2),x1=Math.min(MW-1,Math.ceil((ix+vw)/T)+2),y0=Math.max(0,Math.floor(iy/T)-1),y1=Math.min(MH-1,Math.ceil((iy+vh)/T)+3);
+function drawSorted(b,ix,iy,vw,vh,Lv){Lv=Lv||0;const r0=Lv?UP:0,r1=Lv?MHA-1:MH-1;
+ const L=[];const x0=Math.max(0,Math.floor(ix/T)-2),x1=Math.min(MW-1,Math.ceil((ix+vw)/T)+2),y0=Math.max(r0,Math.floor(iy/T)-1),y1=Math.min(r1,Math.ceil((iy+vh)/T)+3);
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=I(x,y);if(!W.wt[i])continue;
   if(W.wt[i]===2){const open=G.people.some(s=>s.onLot&&Math.abs(s.x-(x*T+8))<14&&Math.abs(s.y-(y*T+8))<16);if(open!==!!W.open[i])W.open[i]=open?1:0;}
   for(const p of wallPieces(x,y))L.push({y:y*T+p.sort,x:x*T,k:0,p,tx:x,ty:y});}
- for(const o of G.objects){const d=o.def;if(d.rug||d.wall)continue;if((o.x+d.w+3)*T<ix||(o.x-3)*T>ix+vw||(o.y+d.h)*T<iy||(o.y-4)*T>iy+vh)continue;L.push({y:(o.y+d.h)*T-.5,x:o.x*T,k:1,o});}
- for(const s of G.people){if(!s.onLot||s.inObj)continue;let sy=s.y;const ti=I(clamp(s.tx(),0,MW-1),clamp(s.ty(),0,MH-1));if(W.wt[ti]===2)sy=Math.max(sy,s.ty()*T+11);L.push({y:sy,x:s.x,k:2,s});}
- for(const c of G.cars)L.push({y:c.y+20,x:c.x,k:3,c});
- if(R.wallsUp)for(const rf of roofList())L.push({y:rf.y1*T+10.5,x:rf.x0*T,k:4,rf});
+ for(const o of G.objects){const d=o.def;if(d.rug||d.wall||lvOf(o.y)!==Lv)continue;if((o.x+d.w+3)*T<ix||(o.x-3)*T>ix+vw||(o.y+d.h)*T<iy||(o.y-4)*T>iy+vh)continue;L.push({y:(o.y+d.h)*T-.5,x:o.x*T,k:1,o});}
+ for(const s of G.people){if(!s.onLot||s.inObj||lvOf(s.ty())!==Lv)continue;let sy=s.y;const ti=I(clamp(s.tx(),0,MW-1),clamp(s.ty(),0,MHA-1));if(W.wt[ti]===2)sy=Math.max(sy,s.ty()*T+11);
+  // on the stairs: drawn over the steps they are climbing
+  const so=W.objAt[ti];if(so&&so.def.stairs&&!Lv)sy=Math.max(sy,(so.y+so.def.h)*T);L.push({y:sy,x:s.x,k:2,s});}
+ if(!Lv)for(const c of G.cars)L.push({y:c.y+20,x:c.x,k:3,c});
+ if(R.wallsUp)for(const rf of roofList(Lv))L.push({y:rf.y1*T+10.5,x:rf.x0*T,k:4,rf});
  L.sort((a,b)=>a.y-b.y||a.x-b.x);
  for(const d of L){if(d.k===0){const p=d.p;if(p.glass){b.fillStyle=skyColor();b.fillRect(d.tx*T+p.glass[0],d.ty*T+p.oy+p.glass[1],p.glass[2],p.glass[3]);}b.drawImage(p.c,d.tx*T+p.ox,d.ty*T+p.oy);}
   else if(d.k===1)drawObj(b,d.o);else if(d.k===2)drawSim(b,d.s);else if(d.k===4)drawRoof(b,d.rf);else{const c=d.c;b.drawImage(carSprite(c.col,c.dir),Math.round(c.x)-19,Math.round(c.y));}}
 }
-// ---------- walls up: full-height walls and a roof over each building ----------
-function setWallsUp(v){R.wallsUp=!!v;G.settings.wallsUp=R.wallsUp;WALL_SPR.clear();document.body.classList.toggle('wallsup',R.wallsUp);const b=document.querySelector('#zoom [data-z="walls"]');if(b)b.setAttribute('aria-pressed',R.wallsUp);UI.dirty=true;}
-function toggleWalls(){BB.autoWalls=0;setWallsUp(!R.wallsUp);toast(R.wallsUp?'Walls up. Tap the house button again to see inside.':'Walls down','home');}
-// one roof per building; a building that is not a rectangle gets one roof per room
-function roofList(){const seen=new Uint8Array(N_TILES),out=[],solid=(x,y)=>inLot(x,y)&&(W.wt[I(x,y)]>0||isInt(x,y));
- for(let y=0;y<LOTH;y++)for(let x=0;x<MW;x++){const i0=I(x,y);if(seen[i0]||!solid(x,y))continue;
+// ---------- walls: down, cutaway (up except in front of rooms), or up with a roof over each building ----------
+const WALL_MODES=['down','cut','up'];
+const WALL_ICON={
+ down:'<path d="M3 12.4h14v4.4H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 12.4l3-3h8l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+ cut:'<path d="M3.6 16.8V5h12.8v11.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3.6 12.6h12.8v4.2H3.6z" fill="currentColor" opacity=".45"/><path d="M3.6 16.8h12.8" stroke="currentColor" stroke-width="2"/>',
+ up:'<path d="M2.6 9.4L10 3.2l7.4 6.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.6 8.6v8.2h10.8V8.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 16.8v-4.4h2.8v4.4" fill="none" stroke="currentColor" stroke-width="1.8"/>'};
+const WALL_NAME={down:'Walls down',cut:'Cutaway',up:'Walls up'};
+// older saves had back walls up and the rest low, which is closest to cutaway
+function savedWalls(){const m=G.settings.walls;return WALL_MODES.includes(m)?m:(G.settings.wallsUp?'up':'cut');}
+function setWalls(m){if(!WALL_MODES.includes(m))m='cut';R.walls=m;R.wallsUp=m==='up';G.settings.walls=m;G.settings.wallsUp=R.wallsUp;WALL_SPR.clear();W.groundDirty=true;
+ document.body.classList.toggle('wallsup',m==='up');document.body.classList.toggle('wallscut',m==='cut');
+ const b=document.querySelector('#zoom [data-z="walls"]');if(b){b.setAttribute('aria-pressed',m!=='down');b.setAttribute('aria-label',WALL_NAME[m]);const s=b.querySelector('svg');if(s)s.innerHTML=WALL_ICON[m];}UI.dirty=true;}
+function setWallsUp(v){setWalls(v?'up':'down');}
+function toggleWalls(){BB.autoWalls=0;const m=WALL_MODES[(WALL_MODES.indexOf(R.walls||'cut')+1)%3];setWalls(m);
+ toast(m==='cut'?'Cutaway. Walls stay up, but not in front of rooms.':m==='up'?'Walls up with the roof on. Tap the house button again to see inside.':'Walls down. Tap again for cutaway.','home');}
+// one roof per building; a building that is not a rectangle gets one roof per room. Each floor gets roofs where
+// nothing is built on top of it, so a house with an upstairs has its roof up there.
+function roofList(Lv){Lv=Lv||0;const r0=Lv?UP:0,seen=new Uint8Array(N_ALL),out=[],solid=(x,y)=>inLot(x,y)&&lvOf(y)===Lv&&(W.wt[I(x,y)]>0||isInt(x,y))&&!builtAbove(x,y);
+ for(let y=r0;y<r0+LOTH;y++)for(let x=0;x<MW;x++){const i0=I(x,y);if(seen[i0]||!solid(x,y))continue;
   const st=[i0],tiles=[];seen[i0]=1;let x0=x,x1=x,y0=y,y1=y,room=false;
   while(st.length){const c=st.pop(),cx=c%MW,cy=(c/MW)|0;tiles.push(c);if(W.room[c]>=0)room=true;x0=Math.min(x0,cx);x1=Math.max(x1,cx);y0=Math.min(y0,cy);y1=Math.max(y1,cy);
    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy;if(!solid(nx,ny))continue;const ni=I(nx,ny);if(seen[ni])continue;seen[ni]=1;st.push(ni);}}
@@ -96,7 +132,7 @@ function roofList(){const seen=new Uint8Array(N_TILES),out=[],solid=(x,y)=>inLot
  return out.sort((p,q)=>p.y1-q.y1);}
 function roofBox(rf){const L=rf.x0*T+4,Rt=(rf.x1+1)*T-4,D=(rf.y1-rf.y0)*T,lift=Math.min(18,Math.round(D*.24)),top=rf.y0*T+6-HT-lift,eave=rf.y1*T+11-HT;
  return{L,Rt,top,eave,ridge:Math.round(top+(eave-top)*.42)};}
-function roofAt(wx,wy){if(!R.wallsUp)return null;for(const rf of roofList()){const b=roofBox(rf);if(wx>=b.L&&wx<b.Rt&&wy>=b.top&&wy<rf.y1*T+10)return rf;}return null;}
+function roofAt(wx,wy){if(!R.wallsUp)return null;for(const L of layersShown()){const y=wy-lvOff(L);for(const rf of roofList(L)){const b=roofBox(rf);if(wx>=b.L&&wx<b.Rt&&y>=b.top&&y<rf.y1*T+10)return rf;}}return null;}
 // a hip roof: front and back slopes between the eaves and the ridge, with sloped ends shaded left and right
 const ROOF_SPR=new Map();
 function drawRoof(b,rf){const{L,Rt,top,eave,ridge}=roofBox(rf),col=(G.ext&&G.ext.roof)||'#5f708a',key=[rf.x0,rf.y0,rf.x1,rf.y1,col].join();
@@ -156,7 +192,7 @@ function drawSim(b,s){let pose=s.anim.pose;if(pose==='walk'&&!s.path&&!(s.act&&s
  b.drawImage(spr,Math.round(s.x)-9,Math.round(s.y)-28);
  if(pose==='toilet'){const A=s._cols||simColors(s.app),cs=[A.sk,A.t,A.b,'#ffffff',A.tD],tt=Math.floor(R.t*5),x0=Math.round(s.x)-6,y0=Math.round(s.y)-13;for(let yy=0;yy<4;yy++)for(let xx=0;xx<6;xx++){b.fillStyle=cs[(hash(xx,yy,tt)*cs.length)|0];b.fillRect(x0+xx*2,y0+yy*2,2,2);}}
  if(s.carry){_g=b;const x=Math.round(s.x),y=Math.round(s.y)-11;if(s.dir!=='up'){F('#2a1f2d',x-5,y,10,1);F('#ffffff',x-4,y-1,8,1);F(s.carry==='plate'?'#e8b25c':'#c9b99a',x-2,y-2,4,1);}}}
-function drawParts(b){_g=b;for(const p of PARTS){const a=clamp(p.life/p.max,0,1),x=Math.round(p.x),y=Math.round(p.y);
+function drawParts(b,Lv){_g=b;Lv=Lv||0;for(const p of PARTS){if(lvAtY(p.y+20)!==Lv)continue;const a=clamp(p.life/p.max,0,1),x=Math.round(p.x),y=Math.round(p.y);
  switch(p.type){
   case 'steam':b.globalAlpha=a*.6;F('#ffffff',x,y,2,2);F('#ffffff',x+1,y-1,1,1);b.globalAlpha=1;break;
   case 'smoke':b.globalAlpha=a*.55;F('#5a5558',x-1,y-1,3,3);b.globalAlpha=1;break;
@@ -167,30 +203,32 @@ function drawParts(b){_g=b;for(const p of PARTS){const a=clamp(p.life/p.max,0,1)
   case 'confetti':for(let i=0;i<10;i++){F(['#e0463c','#f6d04a','#4f86d6','#6cbf4a','#e27aa6'][i%5],x+Math.cos(i*2.3)*(1-a)*24,y+Math.sin(i*1.7)*(1-a)*14+(1-a)*10,1,1);}break;
   case 'leaf':b.globalAlpha=Math.min(1,a*2);F(p.c,x,y,2,1);F(shade(p.c,-.2),x+1,y+1,1,1);b.globalAlpha=1;break;
  }}
- const day=brightness()>.75;if(day&&G.season<3&&G.weather==='clear')for(const bg of AMB.bugs){const f=((bg.p*8)|0)%2;F(bg.c,bg.x|0,bg.y|0,1,1);F(bg.c,(bg.x|0)-1,(bg.y|0)-(f?1:0),1,1);F(bg.c,(bg.x|0)+1,(bg.y|0)-(f?1:0),1,1);}}
+ const day=brightness()>.75;if(!Lv&&day&&G.season<3&&G.weather==='clear')for(const bg of AMB.bugs){const f=((bg.p*8)|0)%2;F(bg.c,bg.x|0,bg.y|0,1,1);F(bg.c,(bg.x|0)-1,(bg.y|0)-(f?1:0),1,1);F(bg.c,(bg.x|0)+1,(bg.y|0)-(f?1:0),1,1);}}
 function drawWeather(b,ix,iy,vw,vh){if(G.weather==='clear')return;_g=b;const snow=G.weather==='snow',n=snow?70:110;
  while(AMB.rain.length<n)AMB.rain.push({x:rnd(),y:rnd(),s:.6+rnd()*.6});const sp=Math.max(.2,SPEEDS[G.speed]||0)/1.5;
  for(const d of AMB.rain){d.y+=(snow?.0025:.03)*d.s*(G.paused?0:1)*Math.min(3,sp);d.x+=(snow?Math.sin(R.t+d.s*9)*.0008:.004)*d.s;if(d.y>1){d.y-=1;d.x=rnd();}if(d.x>1)d.x-=1;if(d.x<0)d.x+=1;
   const wx=ix+d.x*vw,wy=iy+d.y*vh,tx=Math.floor(wx/T),ty=Math.floor(wy/T);if(inMap(tx,ty)&&(isInt(tx,ty)||W.wt[I(tx,ty)]))continue;
   if(snow){F('rgba(255,255,255,.9)',wx|0,wy|0,1,1);}else{F('rgba(190,215,240,.55)',wx|0,wy|0,1,3);}}}
-function lightList(){const L=[];const dark=brightness()<.82;
- for(const o of G.objects){const d=o.def;if(d.light&&d.wall)o._on=lightsOn(o);
-  if(d.light&&o._on)L.push({x:o.x*T+(d.light.x!=null?d.light.x:8),y:o.y*T+d.light.y,gy:d.light.gy!=null?o.y*T+d.light.gy:null,r:d.light.r,c:d.light.c==='cool'?[205,228,255]:[255,204,140],a:.95,glow:1});
-  if(o.type==='woodstove'&&(dark||G.season===3))L.push({x:o.x*T+8,y:o.y*T,r:80,c:[255,150,70],a:.8+Math.sin(R.t*9)*.1,glow:1});
-  if((o.type==='tv'||o.type==='tv_big')&&o._busy)L.push({x:o.x*T+o.def.w*8,y:o.y*T,r:o.def.w*34+14,c:[120,170,255],a:.65+Math.sin(R.t*7)*.15});
-  if((o.type==='pc'||o.type==='pc_lux')&&o._busy)L.push({x:o.x*T+8,y:o.y*T-4,r:30,c:[140,190,255],a:.7});
-  if((d.stove&&o.state.cooking)||(o.type==='grill'&&o._busy))L.push({x:o.x*T+8,y:o.y*T,r:30,c:[255,140,60],a:.75});
-  if(o.type==='tank')L.push({x:o.x*T+16,y:o.y*T-2,r:34,c:[90,180,230],a:.55});}
- if(dark){L.push({x:13*T+8,y:15*T+2,r:46,c:[255,210,150],a:.7});for(const c of G.cars)L.push({x:c.x+c.dir*20,y:c.y+12,r:34,c:[255,240,200],a:.7});}
+// lights on the floors in view, moved to where each floor is drawn. Looking upstairs, only outdoor lights below show.
+function lightList(){const L=[];const dark=brightness()<.82,sh=layersShown();
+ for(const o of G.objects){const d=o.def,lv=lvOf(o.y);if(!sh.includes(lv)||(lv!==R.lv&&!R.wallsUp&&!d.out&&!d.fixed))continue;const oy=o.y*T+lvOff(lv),n=L.length;
+  if(d.light&&d.wall)o._on=lightsOn(o);
+  if(d.light&&o._on)L.push({x:o.x*T+(d.light.x!=null?d.light.x:8),y:oy+d.light.y,gy:d.light.gy!=null?oy+d.light.gy:null,r:d.light.r,c:d.light.c==='cool'?[205,228,255]:[255,204,140],a:.95,glow:d.wall&&R.walls==='down'?0:1});
+  if(o.type==='woodstove'&&(dark||G.season===3))L.push({x:o.x*T+8,y:oy,r:80,c:[255,150,70],a:.8+Math.sin(R.t*9)*.1,glow:1});
+  if((o.type==='tv'||o.type==='tv_big')&&o._busy)L.push({x:o.x*T+o.def.w*8,y:oy,r:o.def.w*34+14,c:[120,170,255],a:.65+Math.sin(R.t*7)*.15});
+  if((o.type==='pc'||o.type==='pc_lux')&&o._busy)L.push({x:o.x*T+8,y:oy-4,r:30,c:[140,190,255],a:.7});
+  if((d.stove&&o.state.cooking)||(o.type==='grill'&&o._busy))L.push({x:o.x*T+8,y:oy,r:30,c:[255,140,60],a:.75});
+  if(o.type==='tank')L.push({x:o.x*T+16,y:oy-2,r:34,c:[90,180,230],a:.55});}
+ const g0=lvOff(0);if(dark){L.push({x:13*T+8,y:15*T+2+g0,r:46,c:[255,210,150],a:.7});for(const c of G.cars)L.push({x:c.x+c.dir*20,y:c.y+12+g0,r:34,c:[255,240,200],a:.7});}
  return L;}
 // light map (half art resolution): ambient colour, warm lit rooms, then lamp pools added on top
 function buildLight(ix,iy){const amb=ambientAt(G.time),br=(amb[0]+amb[1]+amb[2])/765;if(br>=.995)return null;
  const L=R.lctx;L.setTransform(1,0,0,1,0,0);L.globalCompositeOperation='source-over';L.globalAlpha=1;L.fillStyle=rgb(amb);L.fillRect(0,0,R.lw,R.lh);
- const ind=rgb([amb[0]*.88,amb[1]*.89,amb[2]*.93]);const lit=new Set();if(br<.8)for(const s of G.people){if(!s.onLot||(s.act&&s.act.sleeping))continue;const r=W.room[I(clamp(s.tx(),0,MW-1),clamp(s.ty(),0,MH-1))];if(r>=0)lit.add(r);}
+ const ind=rgb([amb[0]*.88,amb[1]*.89,amb[2]*.93]);const lit=new Set();if(br<.8)for(const s of G.people){if(!s.onLot||(s.act&&s.act.sleeping))continue;const r=W.room[I(clamp(s.tx(),0,MW-1),clamp(s.ty(),0,MHA-1))];if(r>=0)lit.add(r);}
  const k=clamp((.8-br)/.4,0,1),warm=rgb([lerp(amb[0]*.88,236,k*.8),lerp(amb[1]*.89,214,k*.8),lerp(amb[2]*.93,186,k*.8)]);
- const x0=Math.max(0,Math.floor(ix/T)),x1=Math.min(MW-1,Math.ceil((ix+R.bw)/T)),y0=Math.max(0,Math.floor(iy/T)),y1=Math.min(MH-1,Math.ceil((iy+R.bh)/T));
+ const r0=R.lv?UP:0,r1=R.lv?MHA-1:MH-1,x0=Math.max(0,Math.floor(ix/T)),x1=Math.min(MW-1,Math.ceil((ix+R.bw)/T)),y0=Math.max(r0,Math.floor(iy/T)),y1=Math.min(r1,Math.ceil((iy+R.bh)/T));
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=I(x,y);if(!W.wt[i]){const r=W.room[i];if(r<0)continue;L.fillStyle=lit.has(r)?warm:ind;L.fillRect((x*T-ix)/2,(y*T-iy)/2,T/2+.5,T/2+.5);continue;}
-  for(const[dx,dy,hx,hy,hw,hh]of[[0,1,0,8,16,8],[0,-1,0,0,16,8],[1,0,8,0,8,16],[-1,0,0,0,8,16]]){const rr=inMap(x+dx,y+dy)?W.room[I(x+dx,y+dy)]:-1;if(rr<0)continue;L.fillStyle=lit.has(rr)?warm:ind;L.fillRect((x*T+hx-ix)/2,(y*T+hy-iy)/2,hw/2+.5,hh/2+.5);if(dy===1&&W.tall[i])L.fillRect((x*T-ix)/2,(y*T-22-iy)/2,8.5,15.5);}}
+  for(const[dx,dy,hx,hy,hw,hh]of[[0,1,0,8,16,8],[0,-1,0,0,16,8],[1,0,8,0,8,16],[-1,0,0,0,8,16]]){const rr=inMap(x+dx,y+dy)?W.room[I(x+dx,y+dy)]:-1;if(rr<0)continue;L.fillStyle=lit.has(rr)?warm:ind;L.fillRect((x*T+hx-ix)/2,(y*T+hy-iy)/2,hw/2+.5,hh/2+.5);if(dy===1&&W.tall[i]&&wallTall(i))L.fillRect((x*T-ix)/2,(y*T-22-iy)/2,8.5,15.5);}}
  L.globalCompositeOperation='lighter';const lights=lightList();
  for(const li of lights){const st=lightStamp(li.c),r=li.r/2;L.globalAlpha=clamp(li.a*(1-br)*1.25,0,1);L.drawImage(st,(li.x-ix)/2-r,(li.y-iy)/2-r,r*2,r*2);}
  L.globalAlpha=1;L.globalCompositeOperation='source-over';return{br,lights};}
@@ -202,7 +240,7 @@ function drawGlows(c,li,ix,iy,ox,oy,s){const br=li.br,gs=lightStamp([255,220,160
 function shaftsOn(){const h=hourOf(G.time);return h>6.5&&h<18.5&&G.weather!=='snow';}
 // soft daylight falling through windows onto the floor
 function drawShafts(c,ix,iy,ox,oy,s){const h=hourOf(G.time),sun=Math.sin((h-6.5)/12*Math.PI),k=sun*(G.weather==='clear'?.16:.06),sl=(h-12.5)/6;
- for(let y=0;y<LOTH;y++)for(let x=0;x<MW;x++){const i=I(x,y);if(W.wt[i]!==3||!W.tall[i])continue;
+ const r0=R.lv?UP:0;for(let y=r0;y<r0+LOTH;y++)for(let x=0;x<MW;x++){const i=I(x,y);if(W.wt[i]!==3||!W.tall[i]||!wallTall(i))continue;
   const ax=(x*T+4-ix)*s+ox,bx=(x*T+12-ix)*s+ox,ay=((y+1)*T-6-iy)*s+oy,len=2.6*T*s,dx=-sl*1.4*T*s;
   const gr=c.createLinearGradient(0,ay,0,ay+len);gr.addColorStop(0,`rgba(255,236,190,${k})`);gr.addColorStop(1,'rgba(255,236,190,0)');c.fillStyle=gr;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,ay);c.lineTo(bx+dx+4*s,ay+len);c.lineTo(ax+dx-4*s,ay+len);c.closePath();c.fill();}}
 function drawLighting2D(ctx,li,ix,iy,ox,oy){const Z=R.Z;
@@ -213,9 +251,10 @@ function drawLighting2D(ctx,li,ix,iy,ox,oy){const Z=R.Z;
 function drawGlowLayer(li,ix,iy){const sh=shaftsOn();if(!li&&!sh)return false;const g=R.gctx;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,R.bw+2,R.bh+2);
  g.globalCompositeOperation='lighter';if(li)drawGlows(g,li,ix,iy,0,0,1);if(sh)drawShafts(g,ix,iy,0,0,1);g.globalCompositeOperation='source-over';g.globalAlpha=1;return true;}
 function drawOverlays(ctx){const Z=R.Z,sm=R.smooth;ctx.imageSmoothingEnabled=sm;const now=performance.now(),SS=c=>sm?smoothSpr(c,Z>6?8:4):c;
- for(const s of G.people){if(!s.onLot)continue;const lying=s.inObj&&s.inObj.sl&&s.inObj.sl.lie;const top=s.y-(lying?18:31);
+ const sh=layersShown();
+ for(const s of G.people){if(!s.onLot)continue;const lv=lvOf(s.ty());if(!sh.includes(lv))continue;if(lv!==R.lv&&!R.wallsUp&&builtAbove(s.tx(),s.ty()))continue;const lying=s.inObj&&s.inObj.sl&&s.inObj.sl.lie;const top=s.y+lvOff(lv)-(lying?18:31);
   if(s.id===G.sel&&G.mode==='live'){const lf=leafSprite(moodLevel(moodScore(s)).c),p=worldToScreen(s.x-lf.width/2,top-13+Math.sin(R.t*3)*1.2);ctx.drawImage(SS(lf),Math.round(p.x),Math.round(p.y),lf.width*Z,lf.height*Z);}
   if(s.bubble&&s.bubble.until>now){const bs=bubbleSprite(s.bubble.icon,s.bubble.kind==='bad'?'bad':s.bubble.kind==='say'?'say':'think');const p=worldToScreen(s.x-(s.bubble.kind==='say'?14:2),top-(s.id===G.sel?32:20));ctx.drawImage(SS(bs),Math.round(p.x),Math.round(p.y),18*Z,18*Z);}}
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`700 ${Math.round(Math.min(6*Z,22*R.dpr))}px "Pixelify Sans",Nunito,sans-serif`;ctx.lineJoin='round';
- for(const t of TEXTS){const p=worldToScreen(t.x,t.y-t.t*10);ctx.globalAlpha=clamp(2-t.t*1.1,0,1);ctx.lineWidth=Math.min(Z,3.7*R.dpr)*1.4;ctx.strokeStyle='#2a1f2d';ctx.strokeText(t.txt,p.x,p.y);ctx.fillStyle=t.col;ctx.fillText(t.txt,p.x,p.y);}
+ for(const t of TEXTS){const lv=lvAtY(t.y+20);if(!sh.includes(lv))continue;const p=worldToScreen(t.x,t.y+lvOff(lv)-t.t*10);ctx.globalAlpha=clamp(2-t.t*1.1,0,1);ctx.lineWidth=Math.min(Z,3.7*R.dpr)*1.4;ctx.strokeStyle='#2a1f2d';ctx.strokeText(t.txt,p.x,p.y);ctx.fillStyle=t.col;ctx.fillText(t.txt,p.x,p.y);}
  ctx.globalAlpha=1;}

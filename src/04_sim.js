@@ -88,6 +88,8 @@ function runAct(s,dm){
 function moveAlong(s,dm){
  if(!s.path)return true;let d=WALK*dm;
  while(d>0&&s.pi<s.path.length){const[tx,ty]=s.path[s.pi],px=tx*T+8,py=ty*T+9,dx=px-s.x,dy=py-s.y,dist=Math.hypot(dx,dy);
+  // off the top or bottom of the stairs onto the other floor: the floors are far apart in the grid, so step straight there
+  if(lvOf(ty)!==lvOf(s.ty())){s.x=px;s.y=py;s.pi++;d-=T*.5;continue;}
   if(dist>.01)s.dir=Math.abs(dx)>Math.abs(dy)+.01?(dx<0?'left':'right'):(dy<0?'up':'down');
   if(dist<=d){s.x=px;s.y=py;d-=dist;s.pi++;s.anim.walkD+=dist;}else{s.x+=dx/dist*d;s.y+=dy/dist*d;s.anim.walkD+=d;d=0;}}
  s.anim.pose='walk';if(s.pi>=s.path.length){s.path=null;s.anim.pose='idle';return true;}return false;

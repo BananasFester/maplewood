@@ -14,15 +14,12 @@ mkdir -p dist/release
 cat $PARTS > dist/index.html
 grep -v '^ *window.__ML=' dist/index.html > dist/release/index.html
 
-# syntax check the script in both builds
+# syntax check the script in both builds (Node only, with a temp file inside dist/, so it also runs on Windows)
 for f in dist/index.html dist/release/index.html; do
-  python3 - "$f" <<'EOF'
-import re, sys
-s = open(sys.argv[1]).read()
-open('/tmp/maple_check.js', 'w').write('\n'.join(re.findall(r'<script>(.*?)</script>', s, re.S)))
-EOF
-  node --check /tmp/maple_check.js
+  node -e "const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');fs.writeFileSync(process.argv[2],[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n'))" "$f" dist/.check.js
+  node --check dist/.check.js
 done
+rm -f dist/.check.js
 if grep -q '__ML' dist/release/index.html; then echo "release build still has the debug hook" >&2; exit 1; fi
 
 rm -rf dist/music dist/release/music

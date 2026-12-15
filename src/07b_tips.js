@@ -40,7 +40,7 @@ const OBJ_DESC={bed_single:'A snug single bed. Sleep here to restore Energy.',be
  plant_s:'Decoration. Makes the room cozier.',plant_l:'Decoration. A big leafy plant.',rug:'Decoration. Brightens up a room.',rug_big:'Decoration. A large patterned rug.',tank:'Watch the fish to relax. Great decoration.',
  art_wall:'Decoration for the walls.',clock_wall:'Decoration for the walls.',plot:'Plant seeds, water them, then harvest vegetables to cook with or sell.',tree:'Shade and seasonal color.',bush:'Garden decoration.',
  flowers:'Garden decoration.',bench:'A place to sit outside.',grill:'Cook burgers and more outdoors.',mailbox:'Bills arrive here each Monday. Pay within 3 days to avoid a late fee.',
- streetlamp:'Lights the street at night.',painting:'A painting made in this house.'};
+ streetlamp:'Lights the street at night.',stairs:'Leads up to the second floor. People step on at the bottom and come out at the top upstairs.',painting:'A painting made in this house.'};
 const HUD_TIPS={clock:['sun','Clock and calendar','Each season lasts 7 days. Weather changes from day to day.'],
  'speed:0':['meh','Pause','Stops the clock. You can still give orders while paused.'],'speed:1':['walk','Normal speed','Time runs at the normal pace.'],
  'speed:2':['walk','Fast','About 3 times faster.'],'speed:3':['walk','Fastest','About 10 times faster. Handy for sleep and work hours.'],
@@ -52,7 +52,10 @@ const HUD_TIPS={clock:['sun','Clock and calendar','Each season lasts 7 days. Wea
  'tab:mood':['smile','Mood','Traits and the moodlets adding up to their mood.'],'tab:skills':['book','Skills','Skill levels from 0 to 10 and how to train them.'],'tab:job':['job','Career','Job, schedule, pay and promotion progress.'],
  'tab:people':['people','Relationships','Everyone they have met. Tap a person to interact.'],'tab:wishes':['star','Wishes','Little goals. Make them come true for happiness points, then spend points on lifetime rewards.'],
  'tool:wall':['wall','Walls','Drag along tile edges to build walls.'],'tool:door':['door','Door','Tap a straight wall to add a door.'],'tool:window':['window','Window','Tap a straight wall to add a window. Lets in daylight.'],
- 'zoom:walls':['home','Walls up or down','Raise the walls and put the roof on to see the outside of your home, or lower them to see inside.'],
+ 'lv:1':['stairs','Upstairs','Look at the second floor. In Build mode, build rooms up here on top of the house, then add stairs from Buy mode to reach them.'],
+ 'lv:0':['home','Ground floor','Look at the ground floor again.'],
+ 'tool:stairs':['stairs','Stairs','Stairs lead to the second floor. Build a room upstairs first, then place the stairs below it.'],
+ 'zoom:walls':['home','Walls','Tap to switch views: walls down, cutaway (walls up, but not in front of rooms), or walls up with the roof on.'],
  'tool:ext':['tree','Outside','Choose the siding, roof, shutters and front door color for your home. The walls go up while you pick.'],
  'ext:siding':['home','Siding','Covers every outside wall. One price for the whole house.'],'ext:roof':['home','Roof color','One price for the whole roof.'],
  'ext:shutter':['window','Shutters','The shutters beside your front windows.'],'ext:door':['door','Front door','The color of the doors in your outside walls.'],
@@ -92,8 +95,9 @@ function worldTip(wx,wy){const s=hitSim(wx,wy);if(s)return personTip(s);
   if(d.plot&&o.state){const p=o.state;st=p.crop?`${CROPS[p.crop].l} · ${Math.floor(p.g)}% grown · water ${Math.round(p.water)}%`:'Empty';}
   return{i:'sofa',t:d.n,s:st,b:OBJ_DESC[o.type]||'',u:(d.acts||[]).map(x=>ACTS[x]&&ACTS[x].l).filter(Boolean).map(l=>l.replace('...','')),x:objStats(d).join(' · ')};}
  const tx=Math.floor(wx/T),ty=Math.floor(wy/T);if(!inMap(tx,ty))return null;
- if(ty>=SIDEY)return{i:'walk',t:ty>SIDEY?(homeLot()?homeLot().street:'Maple Lane'):'Sidewalk',b:'Neighbors stroll by here. Tap one to say hello. The carpool and pizza stop at the curb.'};
+ if(!lvOf(ty)&&ty>=SIDEY)return{i:'walk',t:ty>SIDEY?(homeLot()?homeLot().street:'Maple Lane'):'Sidewalk',b:'Neighbors stroll by here. Tap one to say hello. The carpool and pizza stop at the curb.'};
  if(isInt(tx,ty))return{i:'home',t:'Floor',b:'Tap to walk here. Build mode changes floors, walls and wallpaper.'};
+ if(lvOf(ty))return null;
  return{i:'leaf',t:'Yard',b:'Tap to walk here. Buy mode has garden plots, trees, flowers and a grill.'};}
 const TIP={el:null,tgt:null,mode:null,timer:0,hideT:0,hovT:0,hov:null,press:null,suppress:0,
  init(){const el=document.createElement('div');el.id='tip';el.className='card hidden';el.setAttribute('role','tooltip');$('#ui').appendChild(el);this.el=el;

@@ -4,8 +4,10 @@
 # Usage: sh tests/run_all.sh [name ...]      e.g. sh tests/run_all.sh lot_choice town_layouts
 cd "$(dirname "$0")/.." || exit 1
 sh build.sh || exit 1
-python3 -m http.server 8765 -d dist >/tmp/maple-dev.log 2>&1 & DEV=$!
-python3 -m http.server 8766 -d dist/release >/tmp/maple-release.log 2>&1 & REL=$!
+# on Windows "python3" can be the Microsoft Store stub, which exists but does not run, so check that it works
+PY=python3; python3 -c "" >/dev/null 2>&1 || PY=python
+"$PY" -m http.server 8765 -d dist >/tmp/maple-dev.log 2>&1 & DEV=$!
+"$PY" -m http.server 8766 -d dist/release >/tmp/maple-release.log 2>&1 & REL=$!
 trap 'kill $DEV $REL 2>/dev/null' EXIT INT TERM
 sleep 1
 
@@ -13,7 +15,7 @@ if [ $# -gt 0 ]; then LIST=""; for n in "$@"; do LIST="$LIST tests/${n%.py}.py";
 fail=0
 for t in $LIST; do
   name=$(basename "$t" .py)
-  out=$(python3 "$t" 2>&1); code=$?
+  out=$("$PY" "$t" 2>&1); code=$?
   if [ $code -ne 0 ] || echo "$out" | grep -q "PAGEERROR"; then
     fail=1; echo "FAIL  $name"; echo "$out" | grep -v "GL Driver Message" | tail -15 | sed 's/^/      /'
   else
