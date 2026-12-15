@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")"
 
 PARTS="src/00_head.html src/01_core.js src/01b_shop.js src/02_art.js src/02b_furniture.js src/03_world.js src/03b_town.js src/03c_folk.js src/04_sim.js src/04b_story.js src/04c_life.js src/04d_home.js src/05_game.js
-src/06_render.js src/06b_gl.js src/07_ui.js src/07b_tips.js src/07c_tut.js src/07d_town.js src/07e_trip.js src/08_modes.js
+src/06_render.js src/06b_gl.js src/06c_view.js src/07_ui.js src/07b_tips.js src/07c_tut.js src/07d_town.js src/07e_trip.js src/08_modes.js
 src/08b_desktop.js src/09_main.js src/99_tail.html"
 
 mkdir -p dist/release

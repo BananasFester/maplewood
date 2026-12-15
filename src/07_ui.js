@@ -24,6 +24,7 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
   document.querySelectorAll('#speed button').forEach(b=>b.onclick=()=>{AU.init();G.speed=+b.dataset.s;G.skip=false;sfx('click');UI.dirty=true;});
   $('#menuBtn').onclick=()=>{AU.init();sfx('click');UI.menu();};
   $('#floors').onclick=e=>{const b=e.target.closest('[data-fl]');if(!b)return;sfx('click');AU.init();setLevel(+b.dataset.fl);};
+  $('#turn').onclick=e=>{const b=e.target.closest('[data-t]');if(!b||TV.on)return;AU.init();VW.turn(+b.dataset.t);};
   $('#zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;sfx('click');AU.init();const z=b.dataset.z;if(z==='walls'){if(!TV.on)toggleWalls();return;}if(z==='town'){if(TV.on){if(TV.mode==='pick')TV.cancelPick();else TV.close();}else if(G.started&&!UI.welcomeOn)TV.open('browse');return;}if(TV.on)TV.zoomStep(+z);else zoomStep(+z);};
   $('#skip').onclick=()=>{G.skip=true;sfx('click');$('#skip').classList.add('hidden');};
   $('#queue').onclick=(e)=>{const b=e.target.closest('.qchip');if(!b)return;const s=selSim();if(!s)return;const i=+b.dataset.i;const a=i<0?s.act:s.queue[i];if(a){cancelAct(s,a);sfx('pop');}};
@@ -271,7 +272,7 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
    [ico('job',24),'Get a job from the phone. The carpool comes 30 minutes before each shift. Build the career skill to get promoted.'],
    [ico('sofa',24),'Buy mode places furniture; Build mode draws walls, doors, windows, floors and wallpaper. The game pauses in both.'],
    [ico('star',24),'Wishes earn happiness points. Spend them on lifetime rewards in the Wishes tab.']];
-  if(DESK.mouse)rows.push([ico('sun',24),'Keys: Space pauses and 1 to 3 set the speed. Arrows or WASD move the camera, and + and - zoom. H puts the walls up or down. In Buy mode, R turns an item and Enter places it. Esc closes menus and the town map.']);
+  if(DESK.mouse)rows.push([ico('sun',24),'Keys: Space pauses and 1 to 3 set the speed. Arrows or WASD move the camera, and + and - zoom. H puts the walls up or down, and Q and E turn the view. In Buy mode, R turns an item and Enter places it. Esc closes menus and the town map.']);
   this.modal(`<h2>How to play</h2>${rows.map(([i,t])=>`<div class="row">${i}<div class="grow">${esc(say(t))}</div></div>`).join('')}
   <div class="actions"><button class="btn primary" id="mx">Got it</button></div>`,()=>{});$('#mx').onclick=()=>this.closeModal();},
  offerCloud(d){this.queueModal(()=>this.modal(`<h2>Newer save found</h2><p>Your account has a saved game from ${esc(DAYS[wday(d.time)])} ${esc(clockStr(d.time))}, day ${dayOf(d.time)+1}, with ${money(d.money)}. Load it?</p><div class="actions"><button class="btn" id="mn">Keep this one</button><button class="btn primary" id="my">Load it</button></div>`,()=>{}));

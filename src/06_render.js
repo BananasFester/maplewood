@@ -19,24 +19,25 @@ function setZoom(z,fx,fy){z=clamp(z,R.Zmin,R.Zmax);if(!R.smooth)z=Math.round(z);
 function zoomTo(z,fx,fy){z=clamp(z,R.Zmin,R.Zmax);if(!R.smooth){R.zt=null;setZoom(z,fx,fy);return;}R.zt=z;R.zax=fx==null?R.W/2:fx;R.zay=fy==null?R.H/2:fy;}
 function zoomStep(dir,fx,fy){if(dir<0&&G.mode==='live'&&G.started&&!UI.welcomeOn&&!UI.modalOpen()&&R.Z<=R.Zmin*1.002&&(R.zt==null||R.zt<=R.Zmin*1.002)){TV.open('browse');return;}if(!R.smooth){zoomTo(Math.round(R.Z)+dir,fx,fy);return;}zoomTo((R.zt!=null?R.zt:R.Z)*Math.pow(1.3,dir),fx,fy);}
 function zoomTick(dt){if(R.zt==null)return;let z=R.Z+(R.zt-R.Z)*(1-Math.exp(-dt*16));if(Math.abs(R.zt-z)<.003*R.zt){z=R.zt;R.zt=null;}setZoom(z,R.zax,R.zay);}
-function clampCam(){const vw=R.W/R.Z,vh=R.H/R.Z,mw=MW*T,mh=MH*T,pad=T*2,b=R.lv?LVD:0,cy=R.camY-b;
+function clampCam(){const vd=VW.dims(VW.k),vw=R.W/R.Z,vh=R.H/R.Z,mw=vd.MW*T,mh=vd.MH*T,pad=T*2,b=R.lv?vd.LVD:0,cy=R.camY-b;
  R.camX=vw>=mw+pad*2?mw/2:clamp(R.camX,vw/2-pad,mw-vw/2+pad);R.camY=b+(vh>=mh+pad*2?mh/2:clamp(cy,vh/2-pad-T*2,mh-vh/2+pad+T*4));}
-function screenToWorld(sx,sy){return{x:R.camX+(sx*R.dpr-R.W/2)/R.Z,y:R.camY+(sy*R.dpr-R.H/2)/R.Z};}
-function worldToScreen(x,y){return{x:(x-R.camX)*R.Z+R.W/2,y:(y-R.camY)*R.Z+R.H/2};}
+// the camera is in view coordinates; outside the turned copy these take and give real lot coordinates
+function screenToWorld(sx,sy){const x=R.camX+(sx*R.dpr-R.W/2)/R.Z,y=R.camY+(sy*R.dpr-R.H/2)/R.Z;return VW.k&&!VW.inside?VW.unpt(x,y):{x,y};}
+function worldToScreen(x,y){if(VW.k&&!VW.inside)({x,y}=VW.pt(x,y));return{x:(x-R.camX)*R.Z+R.W/2,y:(y-R.camY)*R.Z+R.H/2};}
 // centering on something upstairs (a point at or below UP rows) shows the upstairs, anything else the ground floor
-function centerOn(x,y){setLevel(lvAtY(y),true);R.camX=x;R.camY=y;clampCam();}
+function centerOn(x,y){setLevel(lvAtY(y),true);const q=VW.pt(x,y);R.camX=q.x;R.camY=q.y;clampCam();}
 
 // ---------- floors ----------
 // The camera looks at one floor, R.lv. World coordinates are the grid's own, so the upstairs is UP rows further down.
 // The other floor is drawn shifted by LVD: the upstairs sits one wall height above the ground floor, like a second story.
-const LVD=UP*T+HT;
+let LVD=UP*T+HT;
 function lvAtY(py){return py>=UP*T-8?1:0;}
 // add to a point on floor L to get where it shows in the current view
 function lvOff(L){return(R.lv-L)*LVD;}
 // walls up shows the whole house with every floor; otherwise the ground floor, plus the upstairs when looking at it
 function layersShown(){return R.wallsUp?(W.hasUp?[0,1]:[0]):R.lv?[0,1]:[0];}
 function lvShown(L){return layersShown().includes(L);}
-function setLevel(lv,quiet){lv=lv?1:0;if(lv===(R.lv||0))return;const was=R.lv;R.camY+=(lv-was)*LVD;R.lv=lv;clampCam();
+function setLevel(lv,quiet){lv=lv?1:0;if(lv===(R.lv||0))return;const was=R.lv;R.camY+=(lv-was)*VW.dims(VW.k).LVD;R.lv=lv;clampCam();
  document.body.classList.toggle('upstairs',!!lv);if(BB.drag)BB.cancelDrag();if(BB.placing){const d=CATALOG[BB.placing.type];if(d.stairs&&lv)BB.cancel();else{BB.placing.y+=(lv-was)*UP;BB.renderPlaceBar();}}
  syncFloors();if(G.mode==='build')BB.renderBuild();UI.dirty=true;if(!quiet)toast(lv?(W.hasUp?'Upstairs':'Upstairs. Build a room up here on top of the house.'):'Ground floor','home');}
 function syncFloors(){const el=document.getElementById('floors');if(!el)return;const show=W.hasUp||R.lv===1||(G.mode==='build'&&G.started);el.classList.toggle('hidden',!show);
@@ -67,6 +68,9 @@ function updateFx(dt){
 // ---------- drawing ----------
 function render(dt){
  R.t+=dt;if(W.groundDirty)renderGround();updateFx(dt);zoomTick(dt);
+ // a turned view draws a turned copy of the lot (VW)
+ if(G.mode!=='live')BB.prep();const tv=VW.enter();try{drawFrame();}finally{if(tv)VW.leave();}}
+function drawFrame(){if(W.groundDirty)renderGround();
  const Z=R.Z,vw=R.W/Z,vh=R.H/Z,left=R.camX-vw/2,top=R.camY-vh/2,ix=Math.floor(left)-2,iy=Math.floor(top)-2;
  const b=R.bctx;b.setTransform(1,0,0,1,0,0);b.globalAlpha=1;b.globalCompositeOperation='source-over';b.fillStyle=G.season===3?'#c9d4de':'#3d5c3a';b.fillRect(0,0,R.bw,R.bh);
  // each floor in turn, ground first; looking upstairs, the ground floor below is dimmed
@@ -101,7 +105,7 @@ function drawSorted(b,ix,iy,vw,vh,Lv){Lv=Lv||0;const r0=Lv?UP:0,r1=Lv?MHA-1:MH-1
  if(R.wallsUp)for(const rf of roofList(Lv))L.push({y:rf.y1*T+10.5,x:rf.x0*T,k:4,rf});
  L.sort((a,b)=>a.y-b.y||a.x-b.x);
  for(const d of L){if(d.k===0){const p=d.p;if(p.glass){b.fillStyle=skyColor();b.fillRect(d.tx*T+p.glass[0],d.ty*T+p.oy+p.glass[1],p.glass[2],p.glass[3]);}b.drawImage(p.c,d.tx*T+p.ox,d.ty*T+p.oy);}
-  else if(d.k===1)drawObj(b,d.o);else if(d.k===2)drawSim(b,d.s);else if(d.k===4)drawRoof(b,d.rf);else{const c=d.c;b.drawImage(carSprite(c.col,c.dir),Math.round(c.x)-19,Math.round(c.y));}}
+  else if(d.k===1)drawObj(b,d.o);else if(d.k===2)drawSim(b,d.s);else if(d.k===4)drawRoof(b,d.rf);else{const c=d.c;if(c._vr)drawCarTurned(b,c);else b.drawImage(carSprite(c.col,c.dir),Math.round(c.x)-19,Math.round(c.y));}}
 }
 // ---------- walls: down, cutaway (up except in front of rooms), or up with a roof over each building ----------
 const WALL_MODES=['down','cut','up'];
@@ -132,7 +136,7 @@ function roofList(Lv){Lv=Lv||0;const r0=Lv?UP:0,seen=new Uint8Array(N_ALL),out=[
  return out.sort((p,q)=>p.y1-q.y1);}
 function roofBox(rf){const L=rf.x0*T+4,Rt=(rf.x1+1)*T-4,D=(rf.y1-rf.y0)*T,lift=Math.min(18,Math.round(D*.24)),top=rf.y0*T+6-HT-lift,eave=rf.y1*T+11-HT;
  return{L,Rt,top,eave,ridge:Math.round(top+(eave-top)*.42)};}
-function roofAt(wx,wy){if(!R.wallsUp)return null;for(const L of layersShown()){const y=wy-lvOff(L);for(const rf of roofList(L)){const b=roofBox(rf);if(wx>=b.L&&wx<b.Rt&&y>=b.top&&y<rf.y1*T+10)return rf;}}return null;}
+function roofAt(wx,wy){if(!R.wallsUp)return null;if(VW.k&&!VW.inside)return VW.hit(roofAt,wx,wy);for(const L of layersShown()){const y=wy-lvOff(L);for(const rf of roofList(L)){const b=roofBox(rf);if(wx>=b.L&&wx<b.Rt&&y>=b.top&&y<rf.y1*T+10)return rf;}}return null;}
 // a hip roof: front and back slopes between the eaves and the ridge, with sloped ends shaded left and right
 const ROOF_SPR=new Map();
 function drawRoof(b,rf){const{L,Rt,top,eave,ridge}=roofBox(rf),col=(G.ext&&G.ext.roof)||'#5f708a',key=[rf.x0,rf.y0,rf.x1,rf.y1,col].join();
@@ -148,7 +152,7 @@ function roofSprite(w,h,rd,col,rf){const[c,g]=mkc(w,h+3);_g=g;const front=shade(
  if(w>=64){const cx=Math.round(w*.68);F('#9b4a36',cx,rd-12,6,11);F('#b85a42',cx,rd-12,1,11);F('#5a3a30',cx-1,rd-13,8,2);F('#7a3a2a',cx,rd-2,6,1);}
  return c;}
 function skyColor(){const a=ambientAt(G.time);const day=brightness();return day>.8?(G.weather==='clear'?'#a9d8f2':'#b9c7d3'):rgb([a[0]*.55,a[1]*.6,a[2]*.85]);}
-function drawObj(b,o){const sp=objSprites(o);if(!sp)return;const px=o.x*T,py=o.y*T;
+function drawObj(b,o){const sp=VW.spr(o);if(!sp)return;const px=o.x*T,py=o.y*T;
  b.drawImage(sp.base.c,px+sp.base.ox,py+sp.base.oy);_g=b;dynObj(b,o,px,py);
  for(const it of G.items)if(it.surf===o.id)drawItem(b,it,o);
  for(const s of G.people)if(s.onLot&&s.inObj&&s.inObj.o===o)drawSim(b,s);
@@ -186,7 +190,7 @@ function simFrame(s,pose){const n=POSE_FRAMES[pose]||1;if(pose==='walk')return M
 function simFace(s){if(((R.t+s.blink)%3.7)<.13)return'blink';const ml=moodLevel(moodScore(s)).id;return ml>=3?'happy':ml<=1?'sad':'ok';}
 function drawSim(b,s){let pose=s.anim.pose;if(pose==='walk'&&!s.path&&!(s.act&&s.act.steps[s.act.si]&&s.act.steps[s.act.si].ph==='enter'))pose='idle';
  if(s.carry&&(pose==='walk'||pose==='idle')&&s.role)pose=pose;const f=simFrame(s,pose),face=simFace(s);const spr=simSprite(s,s.dir,pose,f,face);
- if(pose==='sleep'||pose==='bath'||pose==='lieAwake'){b.drawImage(spr,Math.round(s.x)-9,Math.round(s.y)-16);return;}
+ if(pose==='sleep'||pose==='bath'||pose==='lieAwake'){if(s._vimg){drawLyingTurned(b,s,spr);return;}b.drawImage(spr,Math.round(s.x)-9,Math.round(s.y)-16);return;}
  // in the shower only the head and raised hands are drawn; the body is a soft blur of skin and steam
  if(pose==='shower'){const x=Math.round(s.x),y=Math.round(s.y),A=s._cols||simColors(s.app);b.drawImage(spr,0,0,18,13,x-9,y-(spr.height-2),18,13);
   const cs=[A.sk,A.skL,A.skD,mix(A.sk,'#ffffff',.45),'#dfeef3'],tt=Math.floor(R.t*3);
@@ -222,7 +226,7 @@ function lightList(){const L=[];const dark=brightness()<.82,sh=layersShown();
   if(o.def.pc&&o._busy)L.push({x:o.x*T+8,y:oy-4,r:30,c:[140,190,255],a:.7});
   if((d.stove&&o.state.cooking)||(o.type==='grill'&&o._busy))L.push({x:o.x*T+8,y:oy,r:30,c:[255,140,60],a:.75});
   if(o.type==='tank')L.push({x:o.x*T+16,y:oy-2,r:34,c:[90,180,230],a:.55});}
- const g0=lvOff(0);if(dark){L.push({x:13*T+8,y:15*T+2+g0,r:46,c:[255,210,150],a:.7});for(const c of G.cars)L.push({x:c.x+c.dir*20,y:c.y+12+g0,r:34,c:[255,240,200],a:.7});}
+ const g0=lvOff(0),lp=VW.inside?VW.pt(13*T+8,15*T+2):{x:13*T+8,y:15*T+2};if(dark){L.push({x:lp.x,y:lp.y+g0,r:46,c:[255,210,150],a:.7});for(const c of G.cars)L.push({x:c.x+c.dir*20,y:c.y+12+g0,r:34,c:[255,240,200],a:.7});}
  return L;}
 // light map (half art resolution): ambient colour, warm lit rooms, then lamp pools added on top
 function buildLight(ix,iy){const amb=ambientAt(G.time),br=(amb[0]+amb[1]+amb[2])/765;if(br>=.995)return null;

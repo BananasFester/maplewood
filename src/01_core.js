@@ -1,8 +1,9 @@
 // ================= CORE: constants, helpers, game data =================
-const T=16,MW=28,MH=24,LOTH=20,SIDEY=20;
+// the grid sizes are let, not const: a turned view swaps them while it draws (VW in 06c_view.js)
+const T=16;let MW=28,MH=24,LOTH=20,SIDEY=20;
 // The upstairs is its own block of lot rows, kept in the same grid below the street: upstairs tile (x,y) is row y+UP.
 // Row MH between them is always empty air, so nothing steps from the sidewalk onto the upstairs. Stairs link the two.
-const UP=MH+1,MHA=UP+LOTH;
+let UP=MH+1,MHA=UP+LOTH;
 const lvOf=y=>y>=UP?1:0;
 const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const SEASONS=['Spring','Summer','Fall','Winter'];

@@ -108,6 +108,16 @@ together and the rules that keep it working.
   The camera looks at one floor, `R.lv` (`setLevel`, the `#floors` buttons, Page Up / Page Down).
   The other floor is drawn shifted by `LVD` (`lvOff`), so the upstairs sits a story above the
   ground floor; walls up shows every floor with the roof on top (`layersShown`).
+- Turning the view (`06c_view.js`, `VW`): `VW.k` is 0 from the street, 1 the left side, 2 the back, 3 the
+  right side, saved as `G.settings.view`. The game always runs on the real lot. Only drawing is turned:
+  `render()` calls `VW.enter()`, which swaps the lot size globals (`MW`, `MH`, `UP`, `LVD`, ... are `let`
+  for this), the grids in `W` and the lists in `G` for turned copies, draws, then `VW.leave()` puts them
+  back. So drawing code has to read those globals each time, never keep its own copy. The camera is in
+  turned coordinates; `screenToWorld` gives real lot coordinates, and hit tests (`hitSim`, `hitObject`,
+  `wallPick`, `roofAt`...) wrap themselves with `VW.hit`. Turned stand-ins point back with `_real`. Upright
+  things stay upright; flat things that don't turn (beds, tubs, plots: `VW_FLAT`) are drawn as turned
+  pictures, and wide upright ones (`VW_SIDE`) need a hand-drawn `side` view. Wall decor and curtains
+  only show from the street.
 
 ## The town
 

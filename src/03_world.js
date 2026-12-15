@@ -1,6 +1,6 @@
 // ================= WORLD: map, objects, rooms, pathfinding =================
 // N_TILES is the ground floor with the street; N_ALL adds the empty row and the upstairs (see UP in 01_core.js)
-const N_TILES=MW*MH,N_ALL=MW*MHA;
+let N_TILES=MW*MH,N_ALL=MW*MHA;
 const W={floor:new Array(N_ALL).fill('grass'),wt:new Uint8Array(N_ALL),wp:new Array(N_ALL).fill('cream'),tall:new Uint8Array(N_ALL),cut:new Uint8Array(N_ALL),open:new Uint8Array(N_ALL),
  block:new Uint8Array(N_ALL),objAt:new Array(N_ALL).fill(null),decor:new Array(N_ALL).fill(null),room:new Int16Array(N_ALL).fill(-1),rooms:[],ground:null,ground2:null,groundDirty:true,
  portals:new Map(),stairKeep:new Map(),hasUp:false};
@@ -167,7 +167,7 @@ function nearestFree(x,y){if(freeTile(x,y))return[x,y];for(let r=1;r<8;r++)for(l
 // how far up a wall tile is drawn (its height right now), and which wall's drawing covers a point on the lot:
 // a side wall shows as its raised top, a back wall as its face, so try the tiles below the point, front first
 function wallLift(x,y){return inMap(x,y)&&W.wt[I(x,y)]?(wallTall(I(x,y))?HT:HL):0;}
-function wallPick(wx,wy){const x=Math.floor(wx/T),y0=Math.floor(wy/T);
+function wallPick(wx,wy){if(VW.k&&!VW.inside)return VW.hit(wallPick,wx,wy);const x=Math.floor(wx/T),y0=Math.floor(wy/T);
  for(let y=y0+2;y>=y0;y--){if(!inMap(x,y)||!W.wt[I(x,y)])continue;const H=wallLift(x,y),n=isWall(x,y-1),s=isWall(x,y+1),e=isWall(x+1,y),w=isWall(x-1,y);
   const top=y*T-H,bot=(n||s)&&!(e||w)?(s?y*T+T-H:y*T+T):e||w?y*T+10:y*T+T;if(wy>=top&&wy<bot)return[x,y];}
  return null;}

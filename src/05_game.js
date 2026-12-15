@@ -264,7 +264,7 @@ function loadGame(d){
  G.people=d.people.map(p=>{const s=new Sim(p);if(s.role!=='household'){s.onLot=false;s.visit=null;if(s.away&&s.away.kind!=='home')s.away=null;}else if(s.onLot&&!s.away)s.place(p.tx,p.ty);return s;});
  refreshWorld();for(const s of household())if(s.onLot&&!s.away&&!freeTile(s.tx(),s.ty())){const[x,y]=nearestFree(s.tx(),s.ty());s.place(x,y);}
  if(!personById(G.sel)||personById(G.sel).role!=='household'||isBaby(personById(G.sel))){const n=household().find(p=>!isBaby(p))||household()[0];G.sel=n&&n.id;}
- G.timers=G.timers.filter(t=>t.type!=='partyEnd'&&t.type!=='party');G.started=true;UI.dirty=true;W.groundDirty=true;if(R.cv){setWalls(savedWalls());setLevel(0,true);}
+ G.timers=G.timers.filter(t=>t.type!=='partyEnd'&&t.type!=='party');G.started=true;UI.dirty=true;W.groundDirty=true;if(R.cv){setWalls(savedWalls());VW.set(G.settings.view||0,true);setLevel(0,true);}
 }
 let lastSave=0;
 function autosave(force){if(!G.started||SLOT.hold)return;const now=performance.now();if(!force&&now-lastSave<20000)return;lastSave=now;let d;

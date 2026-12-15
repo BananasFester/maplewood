@@ -67,6 +67,7 @@ const HUD_TIPS={'shop:sort':['coin','Sort by price','Tap to show the cheapest or
  tripgo:['walk','Go there','Travel there with the family and play there yourself. Pick who goes, and the rest stay home.'],
  trip:['home','Go home','Everyone here heads home. The house is just as you left it.'],
  'tool:stairs':['stairs','Stairs','Stairs lead to the second floor. Build a room upstairs first, then place the stairs below it.'],
+ 'turn:l':['home','Turn left','See the house from another side. Each tap turns the view a quarter of the way around.'],'turn:r':['home','Turn right','See the house from another side. Each tap turns the view a quarter of the way around.'],
  'zoom:walls':['home','Walls','Tap to switch views: walls down, cutaway (walls up, but not in front of rooms), or walls up with the roof on.'],
  'tool:ext':['tree','Outside','Choose the siding, roof, shutters and front door color for your home. The walls go up while you pick.'],
  'ext:siding':['home','Siding','Covers every outside wall. One price for the whole house.'],'ext:roof':['home','Roof color','One price for the whole roof.'],

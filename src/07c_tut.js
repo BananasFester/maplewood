@@ -101,7 +101,7 @@ const TUT={el:null,ring:null,orders:0,tipped:false,base:{},acc:0,sig:'',
   const r=el.getBoundingClientRect(),tb=$('#toasts');tb.style.top=r.top<230&&!el.classList.contains('aside')?Math.round(r.bottom+8)+'px':'';},
  rect(){const st=this.cur();if(!st||!st.tg)return null;const t=st.tg;
   if(typeof t==='string'){const e=document.querySelector(t);if(!e)return null;const r=e.getBoundingClientRect();return r.width||r.height?r:null;}
-  const box=(x0,y0,x1,y1)=>{const a=worldToScreen(x0,y0),b=worldToScreen(x1,y1),d=R.dpr;return{left:a.x/d,top:a.y/d,width:(b.x-a.x)/d,height:(b.y-a.y)/d};};
+  const box=(x0,y0,x1,y1)=>{const a=worldToScreen(x0,y0),b=worldToScreen(x1,y1),d=R.dpr;return{left:Math.min(a.x,b.x)/d,top:Math.min(a.y,b.y)/d,width:Math.abs(b.x-a.x)/d,height:Math.abs(b.y-a.y)/d};};
   if(t.obj){const o=G.objects.find(o=>o.type===t.obj);if(!o)return null;return box(o.x*T-2,o.y*T-20,(o.x+o.def.w)*T+2,(o.y+o.def.h)*T+2);}
   if(t.sim){const s=selSim();if(!s||!s.onLot)return null;return box(s.x-11,s.y-48,s.x+11,s.y+4);}return null;},
  frame(dt){if(!this.el||!this.active()||UI.welcomeOn){if(this.el&&!this.el.classList.contains('hidden')&&UI.welcomeOn)this.hide();return;}

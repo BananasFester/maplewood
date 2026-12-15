@@ -507,11 +507,11 @@ function objSprites(o){
  if(OBJ_SPR.size>800)OBJ_SPR.clear();OBJ_SPR.set(key,r);return r;
 }
 function turnedSprites(o,A,rot){const d=o.def,pad=A.pad||0;
- if(rot===3){const L=objSprites(Object.assign({},o,{rot:2})),flip=sp=>{if(!sp)return sp;const[c,g]=mkc(sp.c.width,sp.c.height);g.translate(sp.c.width,0);g.scale(-1,1);g.drawImage(sp.c,0,0);return{c,ox:sp.ox,oy:sp.oy};};
+ if(rot===3){const L=objSprites(Object.assign(Object.create(o),{rot:2})),flip=sp=>{if(!sp)return sp;const[c,g]=mkc(sp.c.width,sp.c.height);g.translate(sp.c.width,0);g.scale(-1,1);g.drawImage(sp.c,0,0);return{c,ox:sp.ox,oy:sp.oy};};
   return{base:flip(L.base),top:flip(L.top)};}
  const fb=rot===1?'back':'side',hand=A[fb];
  if(hand){let ok=true;const base=sprBuild(d.w,d.h,A.ext,pad,()=>{ok=hand(o);});if(ok){const tf=A[fb+'Top'];let top=null;if(tf){let tok=true;const t=sprBuild(d.w,d.h,A.ext,pad,()=>{tok=tf(o);});if(tok)top=t;}return{base,top};}}
- const o0=Object.assign({},o,{rot:0});return{base:autoTurn(sprBuild(d.w,d.h,A.ext,pad,()=>A.base(o0),true),rot),top:A.top?autoTurn(sprBuild(d.w,d.h,A.ext,pad,()=>A.top(o0),true),rot):null};}
+ const o0=Object.assign(Object.create(o),{rot:0});return{base:autoTurn(sprBuild(d.w,d.h,A.ext,pad,()=>A.base(o0),true),rot),top:A.top?autoTurn(sprBuild(d.w,d.h,A.ext,pad,()=>A.top(o0),true),rot):null};}
 // a generated back or side view: each row takes its most common colour, so bands (tops, cabinets, screens) stay and
 // front details (doors, knobs, screens) go. The side view keeps a sliver of the front on the facing edge.
 function autoTurn(sp,rot){const c=sp.c,g=c.getContext('2d'),w=c.width,h=c.height,img=g.getImageData(0,0,w,h),D=img.data,src=new Uint8ClampedArray(D);
@@ -611,7 +611,7 @@ function renderGround(){
  // soft shadows under walls
  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(!W.wt[x+y*MW]||isWall(x,y+1))continue;_g=g;const tall=wallTall(x+y*MW);g.fillStyle='rgba(30,20,40,'+(tall?.22:.14)+')';g.fillRect(x*T,(y+1)*T-6,16,tall?4:2);}
  for(const o of G.objects)if(o.def.rug&&o.y<UP)drawRug(g,o,o.x*T,o.y*T);
- W.ground=c;W.groundDirty=false;renderUpper();
+ W.ground=c;W.groundDirty=false;renderUpper();if(!VW.inside)VW.gen++;
 }
 // the upstairs floors on their own transparent layer (open air stays clear, so the ground floor shows through).
 // A wall tile only gets floor on the sides that face a floor, so the outside of the house below shows under it.

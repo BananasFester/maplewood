@@ -179,3 +179,10 @@ function wallPat(P,wx,x0,y0,w,h){
  if(P.pat==='diamond'){for(let i=0;i<w;i++)for(let j=0;j<h;j++){const X=wx+i,Y=j;if((X+Y)%8===0||(X-Y+64)%8===0)F(P.c2,x0+i,y0+j,1,1);}}
  if(P.pat==='gild'){for(let i=0;i<w;i++)if((wx+i)%8===0)F(P.c2,x0+i,y0,1,h);for(let j=3;j<h;j+=9)F(P.c2,x0,y0+j,w,1);F(shade(P.c,-.08),x0,y0+h-3,w,3);}
 }
+// side views for the wide pieces that never turn, so a turned view (VW_SIDE in 06c_view.js) can show them from the side.
+// The footprint is one tile across and two deep, and the front faces left.
+OA.fireplace.side=function(o){const st='#9a958c',sd='#7a756d',sl='#b7b2a8';F(sd,2,-18,14,48);for(let y=-18;y<30;y+=5)for(let x=(y/5|0)%2?2:6;x<16;x+=8){F(st,x,y,Math.min(7,16-x),4);F(sl,x,y,Math.min(7,16-x),1);}
+ F(shade(sd,-.2),2,-18,2,48);F(DKW,0,-6,5,36);F(DKWL,0,-6,5,1);F(DKWD,0,-6,1,36);F('#1a1214',0,2,3,24);F('#ff8a3d',0,10,2,8);F('#ffd34d',0,12,1,4);F(sd,0,29,5,1);};
+OA.grill_pro.side=function(o){F('#9aa6b2',2,-2,13,32);F('#c9d1d8',2,-2,13,2);F('#7d8994',2,29,13,1);F('#b8c2cc',0,2,3,24);F('#7d8994',0,13,3,1);F('#3a3d44',2,-10,12,8);F('#5b606b',2,-11,12,2);F('#9aa6b2',3,-12,10,1);F('#e2453c',0,-6,2,2);F('#c9d1d8',13,-4,2,2);};
+OA.snack_cart.side=function(o){const r='#e2453c',w='#fffaf1',m='#7a8794';F('#2b2e35',5,13,6,6);F('#4a4f57',7,15,2,2);F('#2b2e35',5,27,6,6);F('#4a4f57',7,29,2,2);
+ F('#e9d9b8',2,2,12,26);F('#c9b48d',2,26,12,2);F(r,2,5,12,3);F(w,2,8,12,1);F('#f2c14e',0,4,3,6);F(m,7,-14,2,16);for(let i=0;i<4;i++)F(i%2?w:r,i*4,-20,4,5);F(r,0,-21,16,1);F(w,2,-22,12,1);F('#2b2e35',7,-23,2,1);};

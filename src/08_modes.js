@@ -118,28 +118,30 @@ const BB={cat:'seating',sort:'low',afford:false,placing:null,tool:'room',drag:nu
  isPlant(o){return!!(o&&o.def.out&&o.def.decor);},
  clearPlants(list){if(!list.length)return;let v=0;for(const o of list){v+=Math.round((o.price||o.def.p)*.7);removeObject(o);}G.money+=v;refreshWorld();toast(`Cleared ${list.length===1?'a plant':list.length+' plants'} to make room (+${money(v)})`,'leaf');},
  roomBlocked(x,y){if(!inLot(x,y))return true;const i=I(x,y);if(W.wt[i])return false;const f=W.floor[i];if(f==='road'||f==='side')return true;if(W.objAt[i]&&!this.isPlant(W.objAt[i]))return true;return G.objects.some(o=>o.def.rug&&x>=o.x&&x<o.x+o.def.w&&y>=o.y&&y<o.y+o.def.h);},
- drawWorld(b){_g=b;const r0=R.lv?UP:0;b.fillStyle='rgba(255,255,255,.09)';for(let x=0;x<=MW;x++)b.fillRect(x*T,r0*T,1,LOTH*T);for(let y=0;y<=LOTH;y++)b.fillRect(0,(r0+y)*T,MW*T,1);
-  const p=this.placing;if(p){const d=defFor(p.type,p.rot);const o={type:p.type,def:d,x:p.x,y:p.y,rot:p.rot,variant:p.variant,state:p.inv?{art:p.inv.art}:{},users:{}};const ok=canPlace(p.type,p.x,p.y,p.rot,p.moving)===true;
-   b.globalAlpha=.85;if(d.rug)drawRug(b,o,p.x*T,p.y*T);else if(d.wall){const[c,g]=mkc(14,12);drawWallDecor(g,o,0,0);b.drawImage(c,p.x*T+1,p.y*T-12);}else{const sp=objSprites(o);if(sp){b.drawImage(sp.base.c,p.x*T+sp.base.ox,p.y*T+sp.base.oy);if(sp.top)b.drawImage(sp.top.c,p.x*T+sp.top.ox,p.y*T+sp.top.oy);}}b.globalAlpha=1;
-   b.fillStyle=ok?'rgba(95,200,90,.35)':'rgba(230,70,60,.4)';if(d.wall)b.fillRect(p.x*T,p.y*T-14,T,T);else b.fillRect(p.x*T,p.y*T,d.w*T,d.h*T);
-   if(d.acts&&!d.wall&&!d.rug){b.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<d.w;i++)b.fillRect((p.x+i)*T+5,(p.y+d.h)*T+5,6,6);}}
-  if(this.prevIn){b.fillStyle='rgba(255,230,150,.38)';for(const[x,y]of this.prevIn)if(inLot(x,y))b.fillRect(x*T,y*T,T,T);}
-  if(this.prev&&this.tool==='room'){for(const[x,y]of this.prev){b.fillStyle=this.prevCross||this.roomBlocked(x,y)?'rgba(230,70,60,.6)':'rgba(90,70,85,.6)';if(inMap(x,y))b.fillRect(x*T,y*T,T,T);}}
-  else if(this.prev){const t=this.tool;b.fillStyle=t==='remove'?'rgba(230,70,60,.45)':t==='floor'?'rgba(255,230,150,.35)':t==='wall'?'rgba(90,70,85,.55)':'rgba(120,180,255,.45)';for(const[x,y]of this.prev)if(inLot(x,y)){const h=this.wallTool()?wallLift(x,y):0;b.fillRect(x*T,y*T-h,T,T+h);}}
+ // checks on the real lot, made before a frame is drawn (a turned view draws from a turned copy)
+ prep(){const p=this.placing;this._ok=p?canPlace(p.type,p.x,p.y,p.rot,p.moving)===true:false;this._blk=this.prev&&this.tool==='room'?new Set(this.prev.filter(([x,y])=>this.roomBlocked(x,y)).map(t=>t+'')):null;},
+ drawWorld(b){_g=b;const r0=R.lv?UP:0,tv=t=>VW.inside?VW.tile(t[0],t[1]):t;b.fillStyle='rgba(255,255,255,.09)';for(let x=0;x<=MW;x++)b.fillRect(x*T,r0*T,1,LOTH*T);for(let y=0;y<=LOTH;y++)b.fillRect(0,(r0+y)*T,MW*T,1);
+  const p=this.placing;if(p){const d=defFor(p.type,p.rot);let o={type:p.type,def:d,x:p.x,y:p.y,rot:p.rot,variant:p.variant,state:p.inv?{art:p.inv.art}:{},users:{}};if(VW.inside)o=VW.obj(o);const ok=this._ok,v=o.def;
+   b.globalAlpha=.85;if(d.rug)drawRug(b,o,o.x*T,o.y*T);else if(d.wall){const[c,g]=mkc(14,12);drawWallDecor(g,o,0,0);b.drawImage(c,o.x*T+1,o.y*T-12);}else{const sp=VW.spr(o);if(sp){b.drawImage(sp.base.c,o.x*T+sp.base.ox,o.y*T+sp.base.oy);if(sp.top)b.drawImage(sp.top.c,o.x*T+sp.top.ox,o.y*T+sp.top.oy);}}b.globalAlpha=1;
+   b.fillStyle=ok?'rgba(95,200,90,.35)':'rgba(230,70,60,.4)';if(d.wall)b.fillRect(o.x*T,o.y*T-14,T,T);else b.fillRect(o.x*T,o.y*T,v.w*T,v.h*T);
+   if(d.acts&&!d.wall&&!d.rug&&!VW.inside){b.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<d.w;i++)b.fillRect((p.x+i)*T+5,(p.y+d.h)*T+5,6,6);}}
+  if(this.prevIn){b.fillStyle='rgba(255,230,150,.38)';for(const t of this.prevIn){const[x,y]=tv(t);if(inLot(x,y))b.fillRect(x*T,y*T,T,T);}}
+  if(this.prev&&this.tool==='room'){for(const t of this.prev){const[x,y]=tv(t);b.fillStyle=this.prevCross||(this._blk&&this._blk.has(t+''))?'rgba(230,70,60,.6)':'rgba(90,70,85,.6)';if(inMap(x,y))b.fillRect(x*T,y*T,T,T);}}
+  else if(this.prev){const t0=this.tool;b.fillStyle=t0==='remove'?'rgba(230,70,60,.45)':t0==='floor'?'rgba(255,230,150,.35)':t0==='wall'?'rgba(90,70,85,.55)':'rgba(120,180,255,.45)';for(const t of this.prev){const[x,y]=tv(t);if(inLot(x,y)){const h=this.wallTool()?wallLift(x,y):0;b.fillRect(x*T,y*T-h,T,T+h);}}}
   // mouse hover in build mode: mark the tile a click or drag would start on
-  else if(G.mode==='build'&&this.hov&&inLot(this.hov[0],this.hov[1])){const[x,hy]=this.hov,h=this.wallTool()?wallLift(x,hy):0,y=hy*T-h,H=T+h;b.fillStyle='rgba(255,255,255,.22)';b.fillRect(x*T,y,T,H);b.fillStyle='rgba(255,255,255,.7)';b.fillRect(x*T,y,T,1);b.fillRect(x*T,y+H-1,T,1);b.fillRect(x*T,y,1,H);b.fillRect(x*T+T-1,y,1,H);}}
+  else if(G.mode==='build'&&this.hov){const[x,hy]=tv(this.hov);if(inLot(x,hy)){const h=this.wallTool()?wallLift(x,hy):0,y=hy*T-h,H=T+h;b.fillStyle='rgba(255,255,255,.22)';b.fillRect(x*T,y,T,H);b.fillStyle='rgba(255,255,255,.7)';b.fillRect(x*T,y,T,1);b.fillRect(x*T,y+H-1,T,1);b.fillRect(x*T,y,1,H);b.fillRect(x*T+T-1,y,1,H);}}}
 };
 
 // ---------- input ----------
 const IN={ptrs:new Map(),pan:false,pinch:null,downAt:0,sx:0,sy:0,cx:0,cy:0,mode:null,errShown:false};
-function hitSim(wx,wy){let best=null;for(const s of G.people){if(!s.onLot||lvOf(s.ty())!==R.lv)continue;const lying=s.inObj&&s.inObj.sl&&s.inObj.sl.lie,top=lying?s.y-17:s.y-27,bot=lying?s.y-2:s.y+3;if(wx>=s.x-7&&wx<=s.x+7&&wy>=top&&wy<=bot&&(!best||s.y>best.y))best=s;}return best;}
-function hitItem(wx,wy){for(const it of G.items){const o=G.objects.find(x=>x.id===it.surf);const x=it.x*T+8,y=it.y*T+(it.kind==='puddle'?8:o&&o.def.table?1:-1);if(Math.abs(wx-x)<=6&&wy>=y-5&&wy<=y+6)return it;}return null;}
+function hitSim(wx,wy){if(VW.k&&!VW.inside)return VW.hit(hitSim,wx,wy);let best=null;for(const s of G.people){if(!s.onLot||lvOf(s.ty())!==R.lv)continue;const lying=s.inObj&&s.inObj.sl&&s.inObj.sl.lie,top=lying?s.y-17:s.y-27,bot=lying?s.y-2:s.y+3;if(wx>=s.x-7&&wx<=s.x+7&&wy>=top&&wy<=bot&&(!best||s.y>best.y))best=s;}return best;}
+function hitItem(wx,wy){if(VW.k&&!VW.inside)return VW.hit(hitItem,wx,wy);for(const it of G.items){const o=G.objects.find(x=>x.id===it.surf);const x=it.x*T+8,y=it.y*T+(it.kind==='puddle'?8:o&&o.def.table?1:-1);if(Math.abs(wx-x)<=6&&wy>=y-5&&wy<=y+6)return it;}return null;}
 function alphaAt(spr,x,y){if(!spr.a)spr.a=spr.c.getContext('2d').getImageData(0,0,spr.c.width,spr.c.height).data;return spr.a[(y*spr.c.width+x)*4+3]>40;}
-function hitObject(wx,wy,buy){let rug=null;const L=G.objects.slice().sort((a,b)=>(b.y+b.def.h)-(a.y+a.def.h));
+function hitObject(wx,wy,buy){if(VW.k&&!VW.inside)return VW.hit(hitObject,wx,wy,buy);let rug=null;const L=G.objects.slice().sort((a,b)=>(b.y+b.def.h)-(a.y+a.def.h));
  for(const o of L){const d=o.def;if(!buy&&!d.acts)continue;
-  if(d.wall){if(!buy||R.walls==='down')continue;if(wx>=o.x*T&&wx<o.x*T+T&&wy>=o.y*T-14&&wy<o.y*T)return o;continue;}
+  if(d.wall){if(!buy||R.walls==='down'||VW.inside)continue;if(wx>=o.x*T&&wx<o.x*T+T&&wy>=o.y*T-14&&wy<o.y*T)return o;continue;}
   if(d.rug){if(buy&&wx>=o.x*T&&wx<(o.x+d.w)*T&&wy>=o.y*T&&wy<(o.y+d.h)*T)rug=rug||o;continue;}
-  const sp=objSprites(o);if(!sp)continue;const lx=Math.floor(wx-(o.x*T+sp.base.ox)),ly=Math.floor(wy-(o.y*T+sp.base.oy));
+  const sp=VW.spr(o);if(!sp)continue;const lx=Math.floor(wx-(o.x*T+sp.base.ox)),ly=Math.floor(wy-(o.y*T+sp.base.oy));
   if(lx<0||ly<0||lx>=sp.base.c.width||ly>=sp.base.c.height)continue;if(alphaAt(sp.base,lx,ly)||(sp.top&&alphaAt(sp.top,lx,ly)))return o;}
  return rug;}
 function tap(cx,cy){
@@ -207,6 +209,7 @@ function initInput(){const c=R.cv;
   else if(k==='r'&&BB.placing&&!busy){const p=BB.placing,d=CATALOG[p.type];if(turnsOf(d)){p.rot=nextRot(d,p.rot);BB.renderPlaceBar();sfx('click');}else toast(`The ${d.n.toLowerCase()} only goes one way`,'frown');}
   else if(k==='Enter'&&BB.placing&&!busy){BB.confirm();e.preventDefault();}
   else if(k==='h'&&!busy&&!TV.on&&G.started){toggleWalls();}
+  else if((k==='q'||k==='e')&&!busy&&!TV.on&&G.started){VW.turn(k==='e'?1:-1);}
   else if((k==='PageUp'||k==='PageDown')&&!busy&&!TV.on&&G.started){setLevel(k==='PageUp'?1:0);e.preventDefault();}});
  window.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;DESK.keys.delete(k);});
 }

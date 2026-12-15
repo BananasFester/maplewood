@@ -29,7 +29,8 @@ generated town. It runs as a single self-contained web page.
   from a catalog. Most furniture turns to face any way. A front door gets a stone path to the
   sidewalk. The house button switches between walls down, cutaway (walls up except in front of
   rooms) and walls up with the roof on, where you pick the siding, roof, shutters and front door.
-  Build a second story on top of the house and add stairs to reach it.
+  Build a second story on top of the house and add stairs to reach it. The turn buttons show the
+  lot from the street, either side or the back.
 - **Decorate.** About 130 things to buy, from a $45 stool to a $12,500 concert grand, each marked
   Basic, Classic, Luxury or Dream. Sort the shop by price or show only what you can afford. Hang
   curtains on windows and chandeliers from the ceiling, lay parquet or onyx, and paper the walls in
@@ -55,7 +56,7 @@ generated town. It runs as a single self-contained web page.
   sample family (the Harts) and for new households.
 - **Plays on a PC too.** Hover for tooltips, right-drag to move the camera, scroll to zoom, click to
   place furniture. Keys: Space pauses, 1 to 3 set the speed, arrows or WASD move the camera, + and -
-  zoom, R turns an item, Esc backs out.
+  zoom, Q and E turn the view, R turns an item, Esc backs out.
 - **Original music.** Five songs composed in code, with day, night and build playlists.
 
 ## Run it
