@@ -11,6 +11,8 @@ class Sim{
   this.queue=[];this.act=null;this.path=null;this.pi=0;this.inObj=null;this.carry=null;
   this.anim={pose:'idle',t:0,walkD:0};this.bubble=null;this.autoAt=0;this.idleAt=0;this.blink=Math.random()*4;
   this.holdFor=null;this.holdUntil=0;this.convo=0;this.convoT=0;this.failed={};this.refreshApp();
+  // personality, lifelong dream, life story, and what the household knows about them (04b_story.js)
+  this.likes=o.likes?JSON.parse(JSON.stringify(o.likes)):null;this.dream=o.dream?Object.assign({},o.dream):null;this.story=(o.story||[]).map(e=>Object.assign({},e));this.known=(o.known||[]).slice();ensurePersona(this);
  }
  refreshApp(){this.appKey=this.id+JSON.stringify(this.app);this._cols=null;}
  get name(){return this.first+' '+this.last;}
@@ -19,7 +21,7 @@ class Sim{
  level(k){return lvlOf(this.skills[k]||0);}
  tx(){return Math.floor(this.x/T);}ty(){return Math.floor(this.y/T);}
  place(x,y){this.x=x*T+8;this.y=y*T+9;this.path=null;}
- save(){const o={};for(const k of['id','first','last','app','traits','needs','skills','moodlets','job','rewards','lhp','wishes','wishCD','role','stats','dir','onLot','away'])o[k]=this[k];
+ save(){const o={};for(const k of['id','first','last','app','traits','needs','skills','moodlets','job','rewards','lhp','wishes','wishCD','role','stats','dir','onLot','away','likes','dream','story','known'])o[k]=this[k];
   o.tx=this.tx();o.ty=this.ty();if(this.visit)o.visit=this.visit;return o;}
 }
 const isNight=()=>{const h=hourOf(G.time);return h>=21.5||h<6;};
@@ -57,6 +59,7 @@ function refreshMoodlets(s){
  const r=s.onLot?roomOf(s.tx(),s.ty()):null;setM(s,'cozy',!!(r&&roomCozy(r)));
  const mess=G.items.filter(i=>i.kind==='dirty'||i.kind==='puddle').length;setM(s,'messy',s.role==='household'&&!s.has('slob')&&mess>=(s.has('neat')?1:3));
  setM(s,'cozyRain',G.weather==='rain'&&s.onLot&&isInt(s.tx(),s.ty()));
+ if(s.likes){setM(s,'favSeason',G.season===s.likes.season);setM(s,'favColor',s.app.top===s.likes.color);}
  s.moodlets=s.moodlets.filter(m=>!m.until||m.until>G.time);
 }
 function gainXP(s,k,amt){if(!amt||s.role!=='household'&&!s.visit)return;
@@ -64,7 +67,8 @@ function gainXP(s,k,amt){if(!amt||s.role!=='household'&&!s.visit)return;
  const tb={logic:[['bookworm',1.25],['genius',1.6]],fitness:[['athletic',1.5],['couch',.7]],cooking:[['foodie',1.5]],painting:[['artistic',1.5]],guitar:[['musical',1.5]],gardening:[['green',1.5]],charisma:[['social',1.25]]}[k]||[];
  for(const[t,v]of tb)if(s.has(t))m*=v;
  const before=s.level(k);s.skills[k]=Math.min(SKILL_XP[10],(s.skills[k]||0)+amt*m);const after=s.level(k);
- if(after>before&&s.role==='household'){toast(`${s.first} reached ${SKILLS[k].l} level ${after}`,k);sfx('good');fxText(s.x,s.y-34,SKILLS[k].l+' '+after,'#ffd34d');wishCheck(s);}}
+ if(after>before&&s.role==='household'){toast(`${s.first} reached ${SKILLS[k].l} level ${after}`,k);
+  if(before<5&&after>=5)remember(s,`Got really good at ${SKILLS[k].l.toLowerCase()}`,k,'sk5:'+k);if(after>=10)remember(s,`Mastered ${SKILLS[k].l.toLowerCase()}`,k,'sk10:'+k);sfx('good');fxText(s.x,s.y-34,SKILLS[k].l+' '+after,'#ffd34d');wishCheck(s);}}
 function urge(v){return v>=97?0:Math.pow((100-v)/100,1.6)*3.2;}
 function think(s,icon,kind,dur){s.bubble={icon,kind:kind||'think',until:performance.now()+(dur||2200)};}
 function zzz(s){addParticle({type:'z',x:s.x+4,y:s.y-26,vx:6,vy:-8,life:2.2});}
@@ -78,7 +82,7 @@ function cancelAct(s,a){if(s.act===a){a.cancel=true;}else{const i=s.queue.indexO
 function clearQueue(s,hard){s.queue.length=0;if(s.act)s.act.cancel=true;if(hard)forceEnd(s);UI.dirty=true;}
 function forceEnd(s){if(s.act){releaseAll(s);if(s.act.onEnd)try{s.act.onEnd(s,false);}catch(e){}}s.act=null;s.path=null;if(s.inObj){const sl=s.inObj.sl;if(sl)s.place(sl.ax,sl.ay);s.inObj=null;}s.anim.pose='idle';}
 function releaseAll(s){for(const o of G.objects){for(const k in o.users)if(o.users[k]===s.id)delete o.users[k];}}
-function endAct(s,ok){const a=s.act;if(!a)return;releaseAll(s);s.inObj=null;s.carry=null;if(a.onEnd)a.onEnd(s,ok);s.act=null;s.anim.pose='idle';s.idleAt=G.time;s.autoAt=G.time+ri(1,4);UI.dirty=true;}
+function endAct(s,ok){const a=s.act;if(!a)return;passionEnd(s,a);releaseAll(s);s.inObj=null;s.carry=null;if(a.onEnd)a.onEnd(s,ok);s.act=null;s.anim.pose='idle';s.idleAt=G.time;s.autoAt=G.time+ri(1,4);UI.dirty=true;}
 function runAct(s,dm){
  const a=s.act;let guard=0;
  while(s.act===a&&a.si<a.steps.length&&guard++<12){const st=a.steps[a.si];const fn=STEP[st.k];const r=fn?fn(s,a,st,dm):'fail';
@@ -136,7 +140,7 @@ const STEP={
  fn(s,a,st){return st.fn(s,a,st)===false?'fail':'done';},
  wait(s,a,st,dm){if(!st.on){st.on=1;st.el=0;if(st.dir)s.dir=st.dir;if(st.onDo)st.onDo(s,a,st);}s.anim.pose=st.pose||'idle';st.el+=dm;
   if(st.face&&st.face.onLot)faceToward(s,st.face);
-  if(st.rates)for(const k in st.rates)s.needs[k]=clamp(s.needs[k]+st.rates[k]*dm/60,0,100);if(st.xp)for(const k in st.xp)gainXP(s,k,st.xp[k]*dm/60);if(st.tick)st.tick(s,a,st,dm);
+  if(st.rates)for(const k in st.rates)s.needs[k]=clamp(s.needs[k]+st.rates[k]*(k==='fun'&&st.rates[k]>0?funMul(s,a):1)*dm/60,0,100);if(st.xp)for(const k in st.xp)gainXP(s,k,st.xp[k]*dm/60);if(st.tick)st.tick(s,a,st,dm);
   const done=a.cancel||st.el>=(st.max||st.min||5)||(st.fill&&s.needs[st.fill]>=99.5&&st.el>=(st.min||0))||(st.until&&st.until(s,a,st));
   if(done){if(st.onEnd)st.onEnd(s,a,st);return'done';}return'run';},
  use(s,a,st,dm){const o=st.obj;
@@ -148,7 +152,7 @@ const STEP={
    st.ph='do';st.el=0;s.inObj=st.sl.inside?{o,sl:st.sl}:null;s.anim.pose=st.pose||'use';a.comfy=!!(o.def.comfort&&st.sl.inside);
    if(st.onDo&&st.onDo(s,a,st)===false){st.ph='exit';st.xt=0;st.ok=false;return'run';}return'run';}
   if(st.ph==='do'){if(!objAlive(o)){s.inObj=null;return'fail';}st.el+=dm;s.dir=st.sl.dir;s.anim.pose=st.pose||'use';
-   if(st.rates)for(const k in st.rates){s.needs[k]=clamp(s.needs[k]+st.rates[k]*dm/60,0,100);}
+   if(st.rates)for(const k in st.rates){s.needs[k]=clamp(s.needs[k]+st.rates[k]*(k==='fun'&&st.rates[k]>0?funMul(s,a):1)*dm/60,0,100);}
    if(st.xp)for(const k in st.xp)gainXP(s,k,st.xp[k]*dm/60);if(st.tick)st.tick(s,a,st,dm);
    let done=st.el>=(st.max||60);if(st.fill&&s.needs[st.fill]>=99.5&&st.el>=(st.min||0))done=true;if(st.until&&st.until(s,a,st))done=true;
    if(a.cancel&&st.el>=.3)done=true;if(!done&&st.el>(st.min||0)&&urgentOther(s,st))done=true;
@@ -261,7 +265,7 @@ function readAct(id,label,s,o,opt){return A(id,label,ACTS[id].i,[U(o,'front','us
 function buskAct(s,o){const xs=[];for(let x=8;x<20;x++)if(freeTile(x,SIDEY))xs.push(x);const x=pick(xs.length?xs:[12]);
  return A('busk','Busk for Tips','coin',[{k:'walk',x,y:SIDEY},{k:'wait',pose:'guitar',dir:'down',min:60,max:150,rates:{fun:10,social:10},xp:{guitar:50},onDo:()=>{o.state.out=1;},
   tick:(s,a,st,dm)=>{if(chance(dm*.8))addParticle({type:'note',x:s.x,y:s.y-24,vx:rnd()*10-5,vy:-14,life:1.6});if(chance(dm*.06)){const tip=ri(2,6)+s.level('guitar')*ri(1,3);st.tips=(st.tips||0)+tip;earn(tip,s);}},
-  onEnd:(s,a,st)=>{o.state.out=0;if((st.tips||0)>=40){addMood(s,'crowd');wishEvent(s,'tips');}}}],{obj:o,onEnd:()=>{o.state.out=0;}});}
+  onEnd:(s,a,st)=>{o.state.out=0;bump(s,'tipsEarned',st.tips||0);if((st.tips||0)>=40){addMood(s,'crowd');wishEvent(s,'tips');}}}],{obj:o,onEnd:()=>{o.state.out=0;}});}
 
 // cooking
 function cookAct(s,fridge,rc,group,grill){
@@ -283,7 +287,7 @@ function makeDish(s,rc,stove,fridge,group){const lv=s.level('cooking');
  const burn=lv<5&&chance(Math.max(0,.22-lv*.05-(s.has('foodie')?.08:0)));
  let q=lv*.9+(stove.def.q||0)*1.2+(fridge&&fridge.def.q?.6:0)+(s.has('foodie')?2:0)-rc.lvl*.3+(rnd()*4-2);
  const tier=burn?0:q<2?1:q<4.5?2:q<7?3:4;const n=group?Math.max(2,household().filter(p=>p.onLot).length+G.people.filter(p=>p.onLot&&p.visit&&p.visit.kind!=='walker').length):1;
- if(tier>=3)wishEvent(s,'meal');return{recipe:rc.id,label:rc.l,q:tier,hunger:rc.hunger*[.5,.9,1,1.1,1.2][tier],servings:n,fresh:!!rc.fresh,c:rc.c,cook:s.id};}
+ if(tier>=3)wishEvent(s,'meal');if(tier===4){bump(s,'amazing');remember(s,`Cooked an amazing ${rc.l.toLowerCase()}`,'cooking','amazing1');}return{recipe:rc.id,label:rc.l,q:tier,hunger:rc.hunger*[.5,.9,1,1.1,1.2][tier],servings:n,fresh:!!rc.fresh,c:rc.c,cook:s.id};}
 function surfaceSpots(){const L=[];for(const o of G.objects){const d=o.def;if(!(d.surf||d.counter||d.stove||d.grill)||d.sink)continue;for(let i=0;i<d.w;i++){const x=o.x+i,y=o.y;if(!G.items.some(it=>it.x===x&&it.y===y))L.push({o,x,y});}}return L;}
 function placeDish(dish,near){const sp=surfaceSpots().filter(p=>!(p.o.def.stove||p.o.def.grill)||p.o===near);sp.sort((a,b)=>Math.hypot(a.x-near.x,a.y-near.y)-Math.hypot(b.x-near.x,b.y-near.y)+(a.o.def.table?-.5:0)-(b.o.def.table?-.5:0));
  const p=sp[0];if(!p)return null;const it=Object.assign({id:uid('i'),kind:'meal',x:p.x,y:p.y,surf:p.o.id},dish);G.items.push(it);return it;}
@@ -294,6 +298,7 @@ function eatAct(s,it){return A('eat','Eat '+it.label,'food',[
   onEnd:(s,a,st)=>{finishMeal(s,a);}}],{onEnd:(s,ok)=>{s.carry=null;}});}
 function finishMeal(s,a){const m=a.meal;if(!m)return;
  if(m.q===0)addMood(s,'badMeal');else if(m.q===3)addMood(s,'greatMeal');else if(m.q===4)addMood(s,'amazingMeal');if(m.fresh)addMood(s,'gardenFresh');
+ if(s.likes&&m.recipe===s.likes.food&&m.q>0)addMood(s,'favFood');
  if(s.role!=='household'&&m.q>=3){const c=personById(m.cook);if(c){const r=rel(s,c);r.f=clamp(r.f+4,-100,100);}}
  let spot=null;if(a.table&&!G.items.some(i=>i.x===a.table.x&&i.y===a.table.y))spot={x:a.table.x,y:a.table.y,surf:a.table.o.id};
  if(!spot){const sp=surfaceSpots().filter(p=>!p.o.def.stove&&!p.o.def.grill).sort((p,q)=>Math.hypot(p.x*T-s.x,p.y*T-s.y)-Math.hypot(q.x*T-s.x,q.y*T-s.y))[0];if(sp&&Math.hypot(sp.x*T-s.x,sp.y*T-s.y)<T*5)spot={x:sp.x,y:sp.y,surf:sp.o.id};}
@@ -314,9 +319,10 @@ function finishPainting(s,o){const lv=s.level('painting');let q=lv+(s.has('artis
  const base=[[40,80],[90,180],[200,400],[450,900],[1000,2500]][tier];let val=ri(base[0],base[1])*(s.has('artistic')?1.25:1);val=Math.round(val/5)*5;
  const art=o.state.art;art.q=tier;const title=pick(ART_ADJ)+' '+pick(ART_NOUN);o.state={};
  if(tier===4)addMood(s,'masterpiece');else addMood(s,'inspired');wishEvent(s,'painting');gainXP(s,'painting',30);
+ if(tier===4){bump(s,'masterpiece');remember(s,`Painted “${title}”, a masterpiece`,'painting');}else remember(s,`Finished a first painting, “${title}”`,'painting','paint1');
  UI.paintingDone({title,tier:names[tier],value:val,art,painter:s.first});}
 function harvestPlot(s,o){const c=CROPS[o.state.crop];if(!c)return;const n=1+Math.floor(s.level('gardening')/3)+(chance(.35)?1:0);G.produce[o.state.crop]=(G.produce[o.state.crop]||0)+n;
- toast(`${s.first} harvested ${n} ${c.l.toLowerCase()}`,'gardening');addMood(s,'harvest');wishEvent(s,'harvest');o.state={};fxText(o.x*T+8,o.y*T-6,'+'+n+' '+c.l,'#9fe870');}
+ toast(`${s.first} harvested ${n} ${c.l.toLowerCase()}`,'gardening');addMood(s,'harvest');wishEvent(s,'harvest');if(o.state.crop==='pumpkin'){bump(s,'pumpkin');remember(s,'Grew a pumpkin','gardening','pumpkin1');}remember(s,`Brought in a first harvest of ${c.l.toLowerCase()}`,'gardening','harvest1');o.state={};fxText(o.x*T+8,o.y*T-6,'+'+n+' '+c.l,'#9fe870');}
 
 // ---------- social ----------
 function socialAct(s,t,key){const S=SOCIALS[key];return A('social',S.l+' with '+t.first,S.icon||'social',[{k:'approach',target:t},{k:'social',target:t,key}],{target:t});}
@@ -327,18 +333,20 @@ function resolveSocial(a,b,key){const S=SOCIALS[key],r=rel(a,b);
  if(!S.mean&&!S.rom){if(b.has('loner'))p-=.06;if(b.has('social'))p+=.06;}
  p+=[-.2,-.08,0,.05,.1][moodLevel(moodScore(b)).id];p=clamp(p,.05,.97);const ok=chance(p);
  const mul=(a.reward('magnet')||b.reward('magnet')?1.5:1)*(a.has('social')?1.1:1);
- const firstMeet=!r.met;r.met=true;r.last=G.time;
+ const firstMeet=!r.met,fBefore=r.f;r.met=true;r.last=G.time;
  if(S.f)r.f=clamp(r.f+(ok?S.f[0]*mul:S.f[1]),-100,100);
  if(S.r)r.r=clamp(r.r+(ok?S.r[0]*mul*(a.has('charmer')?1.4:1):S.r[1]),0,100);
  for(const[x,m]of[[a,1],[b,.8]]){let g=(S.soc||8)*m;if(x.has('loner'))g*=.7;if(x.has('social'))g*=1.3;x.needs.social=clamp(x.needs.social+g*(ok?1:.4),0,100);if(S.fun&&ok)x.needs.fun=clamp(x.needs.fun+S.fun,0,100);}
- gainXP(a,'charisma',ok?10:5);
+ gainXP(a,'charisma',ok?10:5);relMoments(a,b,fBefore);if(firstMeet)for(const[x,y]of[[a,b],[b,a]])remember(x,`Met ${y.name}`,'people','met:'+y.id);
  if(firstMeet){wishEvent(a,'meet');if(b.role!=='household')toast(`${a.first} met ${b.first} ${b.last}`,'people');}
  if(ok){if(!S.mean){if(G.time-a.convoT>120)a.convo=0;a.convo++;a.convoT=G.time;if(a.convo>=3){addMood(a,'goodChat');addMood(b,'goodChat');a.convo=0;}}
   if(key==='insult')addMood(b,'insulted');
-  if(key==='kiss'&&!r.kissed){r.kissed=1;addMood(a,'firstKiss');addMood(b,'firstKiss');wishEvent(a,'kiss');}
+  if(!S.mean&&!S.rom)learnAbout(a,b,key);
+  if(key==='kiss'&&!r.kissed){r.kissed=1;addMood(a,'firstKiss');addMood(b,'firstKiss');wishEvent(a,'kiss');for(const[x,y]of[[a,b],[b,a]])remember(x,`Shared a first kiss with ${y.first}`,'heart','kiss:'+y.id);}
   if(key==='kiss')wishEvent(a,'kiss');
-  if(S.special==='partner'){r.partner=true;addMood(a,'inLove');addMood(b,'inLove');wishEvent(a,'partner');toast(`${a.first} and ${b.first} are now partners`,'heart');sfx('promo');}
-  if(S.special==='propose'){r.married=true;r.partner=true;addMood(a,'newlywed');addMood(b,'newlywed');toast(`${a.first} and ${b.first} got married!`,'heart');sfx('promo');if(b.role!=='household')moveIn(b);}
+  if(S.special==='partner'){r.partner=true;addMood(a,'inLove');addMood(b,'inLove');wishEvent(a,'partner');toast(`${a.first} and ${b.first} are now partners`,'heart');sfx('promo');for(const[x,y]of[[a,b],[b,a]])remember(x,`Started dating ${y.first}`,'heart','date:'+y.id);}
+  if(S.special==='propose'){r.married=true;r.partner=true;addMood(a,'newlywed');addMood(b,'newlywed');toast(`${a.first} and ${b.first} got married!`,'heart');sfx('promo');r.wed=G.time;if(b.role!=='household')moveIn(b);
+   for(const[x,y]of[[a,b],[b,a]])remember(x,`Married ${y.name}`,'heart','wed:'+y.id);keepsake('photo_wedding',`${a.first} and ${b.first} on their wedding day. ${storyDate(G.time)}.`);}
   if(S.special==='moveIn')moveIn(b);
   if(S.special==='invite'){b.visit={kind:'visitor',until:G.time+ri(150,300)};clearQueue(b,true);b.autoAt=0;toast(`${b.first} came inside`,'home');}
   if(S.special==='leave')sendHome(b);
@@ -348,11 +356,14 @@ function resolveSocial(a,b,key){const S=SOCIALS[key],r=rel(a,b);
  if(a.role==='household'||b.role==='household'){const dv=(S.f?(ok?S.f[0]:S.f[1]):0)+(S.r?(ok?S.r[0]:S.r[1]):0);if(dv)fxText(b.x,b.y-36,(dv>0?'+':'')+Math.round(dv),dv>0?'#9fe870':'#ff8a7a');}
  UI.dirty=true;return ok;}
 function moveIn(b){if(household().length>=6){toast('The house is full (6 people max)','home');return;}
- b.role='household';b.visit=null;const cash=ri(800,2500);earn(cash);toast(`${b.first} moved in and brought ${money(cash)}`,'home');sfx('promo');b.wishes=[];b.wishCD=G.time+30;
+ b.role='household';b.visit=null;const cash=ri(800,2500);earn(cash);ensurePersona(b);b.known=FACTS.slice();
+ for(const x of household())if(x!==b)remember(x,`${b.first} moved in`,'home','movein:'+b.id);remember(b,`Moved in with the ${household().find(x=>x!==b).last} family`,'home','movedin');toast(`${b.first} moved in and brought ${money(cash)}`,'home');sfx('promo');b.wishes=[];b.wishCD=G.time+30;
  if(b.job==null&&chance(.5)){}UI.dirty=true;}
 
 // ---------- autonomy ----------
-function advScore(s,R,o){let sc=0;if(R.adv)for(const k in R.adv)sc+=R.adv[k]*urge(s.needs[k]);
+function advScore(s,R,o,id){let sc=0;if(R.adv)for(const k in R.adv)sc+=R.adv[k]*urge(s.needs[k]);
+ // people drift toward what they love, and away from what they can't stand
+ if(id&&s.role==='household'){const p=passionFor(s,id);if(p>0)sc+=.3*(.4+urge(s.needs.fun)*.6);else if(p<0)sc*=.5;}
  if(R.trait)for(const t in R.trait)if(s.has(t))sc+=R.trait[t]*(.4+urge(s.needs.fun)*.4);
  if(R.skill&&s.role==='household'){const free=Math.min(...NEED_IDS.map(k=>s.needs[k]))/100;sc+=(.22+s.level(R.skill)*.04+(s.job&&CAREERS[s.job.career].skill===R.skill?.45:0))*free;}
  return sc;}
@@ -361,9 +372,9 @@ function chooseAuto(s){
  const vis=s.role!=='household',D=distField(s.tx(),s.ty()),C=[];
  for(const o of G.objects){const acts=o.def.acts;if(!acts)continue;if(s.failed[o.id]>G.time)continue;let od=null;
   for(const id of acts){const R=ACTS[id];if(!R||!R.build||R.menu||R.ui)continue;if(!R.adv&&!R.skill&&!R.trait)continue;if(vis&&!R.vis)continue;
-   if(R.autoIf&&!R.autoIf(s,o))continue;if(R.avail&&R.avail(s,o)!==true)continue;const sc=advScore(s,R,o);if(sc<=.1)continue;
+   if(R.autoIf&&!R.autoIf(s,o))continue;if(R.avail&&R.avail(s,o)!==true)continue;const sc=advScore(s,R,o,id);if(sc<=.1)continue;
    if(od==null)od=objDist(D,o);if(od===Infinity)break;C.push({sc:sc-od*.012,go:()=>R.build(s,o)});}
-  if(o.def.fridge&&!vis){const R=ACTS.cook;if(R.autoIf(s,o)&&R.avail()===true){const rc=bestRecipe(s);if(rc){const sc=advScore(s,R,o);if(od==null)od=objDist(D,o);if(od<Infinity)C.push({sc:sc-od*.012,go:()=>cookAct(s,o,rc,household().filter(p=>p.onLot).length>1)});}}}}
+  if(o.def.fridge&&!vis){const R=ACTS.cook;if(R.autoIf(s,o)&&R.avail()===true){const rc=bestRecipe(s);if(rc){const sc=advScore(s,R,o,'cook');if(od==null)od=objDist(D,o);if(od<Infinity)C.push({sc:sc-od*.012,go:()=>cookAct(s,o,rc,household().filter(p=>p.onLot).length>1)});}}}}
  for(const it of G.items){if(it.kind==='meal'&&s.needs.hunger<82){const d=D[I(it.x,it.y)];C.push({sc:4.6*urge(s.needs.hunger)+.4-Math.min(d,40)*.01,go:()=>eatAct(s,it)});}
   if(!vis&&(it.kind==='dirty'||it.kind==='puddle')){const w=s.has('neat')?1.3:s.has('slob')?0:.3;if(w)C.push({sc:w-0.005*Math.min(D[I(it.x,it.y)],40),go:()=>cleanAct(s,it)});}}
  if(s.needs.social<85)for(const t of G.people){if(!canSocial(s,t))continue;if(t.visit&&t.visit.kind==='walker')continue;if(vis&&t.role!=='household')continue;const r=relPeek(s,t);

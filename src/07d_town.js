@@ -34,13 +34,16 @@ function outingTick(s,dm){const a=s.away,O=outingSpec(a.dest);decayNeeds(s,dm);i
  if(G.time>=a.until)finishOuting(s);}
 function finishOuting(s){const dest=s.away.dest,O=outingSpec(dest)||{},ev=eventNow(dest),notes=[];returnToLot(s,pick([CURB.x,1,MW-2]),SIDEY);
  if(O.fish){const n=Math.max(1,Math.round((1+Math.random()*2.2)*(ev&&ev.bonus.fishX||1))),got=[];let rare=false;
-  for(let i=0;i<n;i++){const tot=Object.values(FISH).reduce((a,f)=>a+f.w,0);let r=Math.random()*tot,key='sunfish';for(const[k2,f]of Object.entries(FISH)){r-=f.w;if(r<=0){key=k2;break;}}G.fish[key]=(G.fish[key]||0)+1;got.push(FISH[key].l);if(key==='carp')rare=true;}
-  notes.push(`caught ${n} fish (${[...new Set(got)].join(', ')})`);if(rare){addMood(s,'bigCatch');sfx('promo');}}
+  for(let i=0;i<n;i++){const tot=Object.values(FISH).reduce((a,f)=>a+f.w,0);let r=Math.random()*tot,key='sunfish';for(const[k2,f]of Object.entries(FISH)){r-=f.w;if(r<=0){key=k2;break;}}G.fish[key]=(G.fish[key]||0)+1;got.push(FISH[key].l);if(key==='carp')rare=true;
+   bump(s,'fishCaught');s.stats.fishKinds=s.stats.fishKinds||{};s.stats.fishKinds[key]=1;if(key!=='carp')remember(s,`Caught a first ${FISH[key].l.toLowerCase()}`,'fish','fish:'+key);}
+  notes.push(`caught ${n} fish (${[...new Set(got)].join(', ')})`);if(rare){addMood(s,'bigCatch');sfx('promo');bump(s,'carp');remember(s,`Landed a Golden Carp at ${destName(dest)}`,'fish');keepsake('fish_mount',`Caught by ${s.first} at ${destName(dest)}. ${storyDate(G.time)}.`);}}
  if(O.meet){const m=(O.meet||0)+(ev&&ev.bonus.meet||0),pool=G.people.filter(p=>p.role==='neighbor'&&!p.onLot).sort(()=>Math.random()-.5).slice(0,m);
-  for(const p of pool){const r=rel(s,p),was=r.met;r.met=true;r.f=clamp(r.f+ri(8,14),-100,100);r.last=G.time;if(!was){wishEvent(s,'meet');notes.push(`met ${p.first} ${p.last}`);}else notes.push(`caught up with ${p.first}`);}}
- if(O.visit!=null){const p=neighborSim(O.visit);if(p){const r=rel(s,p),was=r.met;r.met=true;r.f=clamp(r.f+ri(10,16),-100,100);r.last=G.time;p.needs&&(p.needs.social=100);notes.push(was?`had a lovely time with ${p.first}`:`met ${p.first} ${p.last}`);if(!was)wishEvent(s,'meet');}}
+  for(const p of pool){const r=rel(s,p),was=r.met,bf=r.f;r.met=true;r.f=clamp(r.f+ri(8,14),-100,100);r.last=G.time;relMoments(s,p,bf);if(!was){wishEvent(s,'meet');notes.push(`met ${p.first} ${p.last}`);remember(s,`Met ${p.name} at ${destName(dest)}`,'people','met:'+p.id);}else notes.push(`caught up with ${p.first}`);}}
+ if(O.visit!=null){const p=neighborSim(O.visit);if(p){const r=rel(s,p),was=r.met,bf=r.f;r.met=true;r.f=clamp(r.f+ri(10,16),-100,100);r.last=G.time;relMoments(s,p,bf);if(!was)remember(s,`Met ${p.name}`,'people','met:'+p.id);p.needs&&(p.needs.social=100);notes.push(was?`had a lovely time with ${p.first}`:`met ${p.first} ${p.last}`);if(!was)wishEvent(s,'meet');}}
  if(O.sell){const val=sellGoods(O.sell);if(val)notes.push(`sold goods for ${money(val)}`);else notes.push('browsed the stalls');addMood(s,'marketDay');}
  if(O.mood&&!O.sell)addMood(s,O.mood);if(ev&&ev.bonus.mood)addMood(s,ev.bonus.mood);
+ {const pa=passionAt(s,dest);if(pa>0){addMood(s,'lovesIt');notes.push(`loved every minute`);}else if(pa<0)addMood(s,'hatesIt');}
+ if(ev)remember(s,`Went to the ${ev.l.toLowerCase()} for the first time`,'star','ev:'+ev.id);
  if(O.wish)wishEvent(s,O.wish);wishEvent(s,'outing');if(ev)wishEvent(s,'event');
  toast(`${s.first} is back from ${destName(dest)}${notes.length?' and '+notes.join(', '):''}.`,O.fish?'fish':'home');UI.dirty=true;}
 function goodsValue(mult){mult=mult||1;let v=0;for(const[k,n]of Object.entries(G.produce))v+=n*(CROPS[k]?CROPS[k].sell:0);for(const[k,n]of Object.entries(G.fish||{}))v+=n*(FISH[k]?FISH[k].sell:0);return Math.round(v*mult);}
@@ -56,8 +59,11 @@ function moveHousehold(l,furn){const old=homeLot(),gain=homeValue();G.money+=gai
  if(old){G.town.sold=G.town.sold||[];if(!G.town.sold.includes(old.id))G.town.sold.push(old.id);}
  for(const p of G.people){if(p.role!=='household'){if(p.onLot){p.onLot=false;p.visit=null;p.act=null;p.queue.length=0;p.path=null;p.inObj=null;}continue;}
   if(p.onLot){clearQueue(p,true);p.act=null;p.inObj=null;p.path=null;}}
+ // paintings and keepsakes come along in the inventory; the rest was sold with the house
+ for(const o of G.objects)stowObject(o);
  G.objects=[];G.items=[];G.cars=[];G.party=null;G.timers=G.timers.filter(t=>t.type!=='visit'&&t.type!=='pizza'&&t.type!=='party'&&t.type!=='partyEnd');
  loadTownLot(l,furn);refreshWorld();G.home=l.id;G.fresh=lotNeedsSetup(l,furn);G.lot=G.fresh?(l.kind==='empty'?'empty':'shell'):'cottage';applyTownOverrides();
+ for(const p of household())remember(p,`Moved to ${lotName(l)}`,'home');
  let i=0;for(const p of household())if(p.onLot&&!p.away){const[x,y]=nearestFree(12+(i%3)*2,16+((i/3)|0));p.place(x,y);i++;}
  roomDecorAll();W.groundDirty=true;UI.dirty=true;centerHome();autosave(true);}
 // lots the player bought and sold are lived in by new families afterwards

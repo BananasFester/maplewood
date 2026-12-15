@@ -18,7 +18,7 @@ function minuteTick(m){
  for(const s of G.people)if(s.onLot||s.away)refreshMoodlets(s);
  syncObjectStates();plantsTick();workSchedule(m);timersTick(m);
  if(m%10===0)spawnTick(m);
- if(m%20===0)for(const s of household())wishCheck(s);
+ if(m%20===0)for(const s of household()){wishCheck(s);dreamCheck(s);}
  if(G.bills&&G.time>=G.bills.due){const late=Math.round(G.bills.amount*1.1);if(G.money>=late){G.money-=late;toast(`Bills were paid late with a 10% fee: ${money(late)}`,'coin');G.bills=null;UI.dirty=true;}else repo();}
 }
 function syncObjectStates(){
@@ -69,11 +69,12 @@ function finishWork(s){const{C,L,pay:wage,start,end}=shiftOf(s);const j=s.job;co
  returnToLot(s,CURB.x,SIDEY);spawnCar('dropoff',s.id);G.money+=amt;sfx('cash');fxText(s.x,s.y-30,'+'+money(amt),'#9fe870');
  addMood(s,gain>=14?'goodWork':gain<6?'badWork':'goodWork',gain>=6&&gain<14?60:null);
  toast(`${s.first} is home from work: +${money(amt)}, performance ${gain>=0?'+':''}${gain}`,'job');
- if(j.perf>=100&&j.level<4){const need=PROMO[j.level+1];if(s.level(C.skill)>=need){j.level++;j.perf=35;const bonus=C.lv[j.level][1]*8;G.money+=bonus;addMood(s,'promoted');wishCheck(s);
+ if(j.perf>=100&&j.level<4){const need=PROMO[j.level+1];if(s.level(C.skill)>=need){j.level++;j.perf=35;const bonus=C.lv[j.level][1]*8;G.money+=bonus;addMood(s,'promoted');s.stats.peak=Math.max(s.stats.peak||0,j.level+1);wishCheck(s);
+   remember(s,j.level>=4?`Reached the top: ${C.lv[j.level][0]}`:`Promoted to ${C.lv[j.level][0]}`,'trophy');
    toast(`${s.first} was promoted to ${C.lv[j.level][0]}! Bonus ${money(bonus)}`,'trophy');sfx('promo');addParticle({type:'confetti',x:s.x,y:s.y-20,life:2});}
   else toast(`${s.first} needs ${SKILLS[C.skill].l} level ${need} to be promoted`,C.skill);}
  checkFired(s);for(const p of household())wishCheck(p);UI.dirty=true;}
-function checkFired(s){const j=s.job;if(!j)return;if(j.perf<=0){if(j.warned){toast(`${s.first} was fired from ${CAREERS[j.career].l}`,'frown');addMood(s,'fired');s.job=null;sfx('bad');}else{j.warned=1;j.perf=10;toast(`${s.first}'s boss is not happy. One more slip and they're out.`,'frown');}}else if(j.perf>30)j.warned=0;}
+function checkFired(s){const j=s.job;if(!j)return;if(j.perf<=0){if(j.warned){toast(`${s.first} was fired from ${CAREERS[j.career].l}`,'frown');addMood(s,'fired');remember(s,`Lost the job as ${CAREERS[j.career].lv[j.level][0]}`,'frown');s.job=null;sfx('bad');}else{j.warned=1;j.perf=10;toast(`${s.first}'s boss is not happy. One more slip and they're out.`,'frown');}}else if(j.perf>30)j.warned=0;}
 function applyWorkChoice(s,ch){const C=CAREERS[s.job?s.job.career:'tech'];let fx;
  if(typeof ch[1]==='string'||typeof ch[1]==='number'){let p;if(typeof ch[1]==='number')p=ch[1];else{const k=ch[1]==='$'?C.skill:ch[1];p=clamp(.3+s.level(k)*.07+(moodLevel(moodScore(s)).id>=3?.1:0),.1,.95);}fx=chance(p)?ch[2]:ch[3];fx=Object.assign({},fx,{ok:fx===ch[2]});}else fx=ch[1];
  if(fx.perf&&s.job)s.job.perf=clamp(s.job.perf+fx.perf*(s.reward('office')?1.3:1),0,100);
@@ -81,7 +82,7 @@ function applyWorkChoice(s,ch){const C=CAREERS[s.job?s.job.career:'tech'];let fx
  if(fx.money){G.money+=fx.money;}if(fx.mood)addMood(s,fx.mood);if(fx.xp)gainXP(s,C.skill,fx.xp);
  const parts=[];if(fx.perf)parts.push(`performance ${fx.perf>0?'+':''}${fx.perf}`);if(fx.money)parts.push((fx.money>0?'+':'-')+money(Math.abs(fx.money)));if(fx.xp)parts.push(`+${SKILLS[C.skill].l} practice`);
  return(fx.ok===false?'It did not go well. ':fx.ok?'It worked out! ':'')+(parts.length?parts.join(', '):'Nothing much changed.');}
-function joinCareer(s,k){s.job={career:k,level:0,perf:40};wishCheck(s);toast(`${s.first} joined the ${CAREERS[k].l} career as ${CAREERS[k].lv[0][0]}`,'job');sfx('good');UI.dirty=true;}
+function joinCareer(s,k){s.job={career:k,level:0,perf:40};s.stats.peak=Math.max(s.stats.peak||0,1);remember(s,`Started work as a ${CAREERS[k].lv[0][0]}`,'job');wishCheck(s);toast(`${s.first} joined the ${CAREERS[k].l} career as ${CAREERS[k].lv[0][0]}`,'job');sfx('good');UI.dirty=true;}
 
 // ---------- cars ----------
 function spawnCar(kind,simId){const dir=kind==='traffic'?(chance(.5)?1:-1):1;const cols=['#d9603b','#4f7fd6','#e2a53a','#6fa35a','#8e5ba8','#f2efe6','#3a3338'];
@@ -112,7 +113,7 @@ function timersTick(m){const due=G.timers.filter(t=>t.at<=m);if(!due.length)retu
   if(t.type==='party'){G.party={until:G.time+240,host:t.host};const ppl=neighbors().filter(p=>!p.onLot).sort((a,b)=>(relPeek(b,personById(t.host))||{f:0}).f-(relPeek(a,personById(t.host))||{f:0}).f).slice(0,4);
    ppl.forEach((p,i)=>{spawnVisitor(p,'party',240);p.act.steps.unshift({k:'wait',min:i*4,pose:'idle'});});toast(`Guests are arriving for the party!`,'star');sfx('promo');G.timers.push({at:G.time+240,type:'partyEnd'});}
   if(t.type==='partyEnd'&&G.party){const guests=G.people.filter(p=>p.visit&&p.visit.kind==='party');const sc=guests.length?guests.reduce((a,p)=>a+(p.needs.fun+p.needs.social)/2,0)/guests.length:0;
-   const host=personById(G.party.host);if(sc>=55&&guests.length){for(const s of household())if(s.onLot)addMood(s,'party');if(host)wishEvent(host,'party');toast('That was a great party!','star');sfx('promo');}else toast('The party fizzled out early','frown');
+   const host=personById(G.party.host);if(sc>=55&&guests.length){for(const s of household())if(s.onLot)addMood(s,'party');if(host){wishEvent(host,'party');remember(host,'Threw a great party','star','party1');}toast('That was a great party!','star');sfx('promo');}else toast('The party fizzled out early','frown');
    for(const p of guests)sendHome(p);G.party=null;}
  }}
 
@@ -158,7 +159,7 @@ const WISH_T={
 };
 function addWish(s){const keys=Object.keys(WISH_T);for(let i=0;i<12;i++){const k=pick(keys.concat(['skill','skill','friend']));if(s.wishes.some(w=>w.t===k&&k!=='skill'))continue;const w=WISH_T[k].gen(s);if(!w)continue;
  if(k==='skill'&&s.wishes.some(x=>x.t==='skill'&&x.k===w.k))continue;w.t=k;w.id=uid('w');if(WISH_T[k].chk&&WISH_T[k].chk(s,w))continue;s.wishes.push(w);UI.dirty=true;return;}}
-function wishEvent(s,ev,data){if(!s||s.role!=='household')return;for(const w of s.wishes.slice()){const T2=WISH_T[w.t];if(T2&&T2.ev===ev&&(!w.cat||(data&&data.cat===w.cat)))fulfill(s,w);}}
+function wishEvent(s,ev,data){if(!s||s.role!=='household')return;bump(s,ev);for(const w of s.wishes.slice()){const T2=WISH_T[w.t];if(T2&&T2.ev===ev&&(!w.cat||(data&&data.cat===w.cat)))fulfill(s,w);}}
 function wishCheck(s){if(!s||s.role!=='household')return;for(const w of s.wishes.slice()){const T2=WISH_T[w.t];if(T2&&T2.chk&&T2.chk(s,w))fulfill(s,w);}}
 function fulfill(s,w){s.wishes=s.wishes.filter(x=>x!==w);s.lhp+=w.pts;addMood(s,'wish');s.wishCD=G.time+ri(30,90);s.stats.wishes=(s.stats.wishes||0)+1;
  toast(`${s.first}'s wish came true: ${w.txt} (+${w.pts.toLocaleString()} happiness)`,'star');sfx('wish');if(s.onLot)for(let i=0;i<6;i++)addParticle({type:'spark',x:s.x+rnd()*16-8,y:s.y-20-rnd()*10,vx:rnd()*20-10,vy:-20-rnd()*10,life:1.2});UI.dirty=true;}
@@ -188,13 +189,16 @@ function startHousehold(defs,cash,startMin,opts){opts=opts||{};
   const px=[...Array(MW).keys()].find(x=>W.floor[I(x,17)]==='path');const dx=px==null?13:px;spots=l.kind==='hart'?[[10,7],[14,12],[12,12],[18,11],[9,12],[16,7]]:[[dx-1,16],[dx+1,16],[dx-1,18],[dx+1,18]];}
  defs.forEach((d,i)=>{const s=new Sim(Object.assign({},d,{role:'household',onLot:true}));const sp=spots[i%spots.length];const[x,y]=nearestFree(sp[0],sp[1]);s.place(x,y);s.dir='down';G.people.push(s);});
  const hh=household();for(let i=0;i<hh.length;i++)for(let j=i+1;j<hh.length;j++){const r=rel(hh[i],hh[j]);r.met=true;r.f=opts&&opts.married?72:45;if(opts&&opts.married){r.r=68;r.partner=r.married=true;r.kissed=1;}}
+ const home=homeLot();for(const s of hh)remember(s,`Moved into ${home&&opts.lot==null?lotName(home)+', '+TOWN.name:'a new home'}`,'home');
  makeNeighbors();G.money=cash;G.sel=hh[0].id;roomDecorAll();for(const s of hh){refreshMoodlets(s);s.wishCD=0;addWish(s);addWish(s);addWish(s);}
  G.started=true;UI.dirty=true;
 }
 function startSample(){
  G.town={seed:2611};TOWN=null;
  startHousehold(SAMPLE,4200,7*60+18,{married:true});
- const[j,a]=household();Object.assign(j.needs,{hunger:44,energy:82,bladder:74,hygiene:78,fun:58,social:52});Object.assign(a.needs,{hunger:52,energy:70,bladder:66,hygiene:88,fun:50,social:60});
+ const[j,a]=household();for(const s of[j,a]){s.story=HART_STORY[s.first].map(([txt,ic],i)=>({t:-3+i,txt,ic})).concat(s.story);}rel(j,a).wed=-1440*60;
+ addObject('photo_wedding',17,4,{state:{memo:'Jamie and Alex under the maple trees, on their wedding day.'}});refreshWorld();
+ Object.assign(j.needs,{hunger:44,energy:82,bladder:74,hygiene:78,fun:58,social:52});Object.assign(a.needs,{hunger:52,energy:70,bladder:66,hygiene:88,fun:50,social:60});
  const fr=G.objects.find(o=>o.type==='fridge');j.place(9,6);enqueue(j,cookAct(j,fr,RECIPES[0],true));
  const bs=G.objects.find(o=>o.type==='bookshelf');a.place(14,11);enqueue(a,ACTS.readNovel.build(a,bs));
  const r=neighbors()[0];spawnWalker(r);r.place(5,SIDEY);r.visit.ex=MW-1;r.dir='right';

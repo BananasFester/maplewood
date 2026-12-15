@@ -58,13 +58,13 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
  buildSheet(){const el=$('#sheet');
   el.innerHTML=`<div class="head"><div class="portrait" id="sp" data-tip="sim:sel"></div><div class="who"><b id="sname"></b><div class="mood" id="smood" data-tip="moodsum"></div></div><button class="round" id="sexp" style="width:44px;height:44px" aria-label="Show details">${SVG.chevU}</button></div>
   <div class="needs" id="sneeds">${NEEDS.map(n=>`<div class="need" data-tip="need:${n.id}">${ico(n.id,20)}<div class="bar" aria-label="${n.l}"><i id="nb_${n.id}"></i></div></div>`).join('')}</div>
-  <div id="sx" class="hidden"><div class="tabs" id="stabs">${[['mood','smile'],['skills','book'],['job','job'],['people','people'],['wishes','star']].map(([k,i])=>`<button data-t="${k}" data-tip="tab:${k}" aria-label="${k}">${ico(i,24)}</button>`).join('')}</div><div class="tabbody" id="sbody"></div></div>`;
+  <div id="sx" class="hidden"><div class="tabs" id="stabs">${[['mood','smile'],['story','album'],['skills','book'],['job','job'],['people','people'],['wishes','star']].map(([k,i])=>`<button data-t="${k}" data-tip="tab:${k}" aria-label="${k}">${ico(i,24)}</button>`).join('')}</div><div class="tabbody" id="sbody"></div></div>`;
   $('#sexp').onclick=()=>{this.open=!this.open;sfx('click');$('#sx').classList.toggle('hidden',!this.open);$('#sexp').innerHTML=this.open?SVG.chevD:SVG.chevU;this.dirty=true;this.layout();};
   $('#sneeds').onclick=()=>{if(!this.open)$('#sexp').click();};
   $('#stabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;this.tab=b.dataset.t;sfx('click');this.dirty=true;};
   $('#sbody').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const s=selSim();const a=b.dataset.a;
    if(a==='findjob')this.careers(s);if(a==='quit')this.confirm('Quit your job?',`${esc(s.first)} will leave the ${CAREERS[s.job.career].l} career.`,'Quit job',()=>{s.job=null;toast(`${s.first} quit their job`,'job');UI.dirty=true;});
-   if(a==='rewards')this.rewards(s);if(a==='dropwish'){s.wishes=s.wishes.filter(w=>w.id!==b.dataset.id);s.wishCD=G.time+30;this.dirty=true;}
+   if(a==='rewards')this.rewards(s);if(a==='dream')this.dreamPicker(s);if(a==='dropwish'){s.wishes=s.wishes.filter(w=>w.id!==b.dataset.id);s.wishCD=G.time+30;this.dirty=true;}
    if(a==='talkto'){const p=personById(b.dataset.id);if(p&&p.onLot)this.simMenu(p,innerWidth/2,innerHeight/2);else this.phone();}};},
  renderSheetLive(){const s=selSim();if(!s)return;const ml=moodLevel(moodScore(s));
   const sp=$('#sp');if(sp._k!==s.appKey){sp._k=s.appKey;sp.innerHTML='';sp.appendChild(pcanvas(s));}sp.style.setProperty('--mood',ml.c);
@@ -79,6 +79,11 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
   if(this.tab==='mood'){h+=`<div class="row" style="flex-wrap:wrap;gap:6px">${s.traits.map(t=>`<span class="chip" data-tip="trait:${t}">${esc(TRAITS[t].l)}</span>`).join('')||'<span class="small">No traits</span>'}</div>`;
    const ms=s.moodlets.slice().sort((a,b)=>MOODLETS[b.id].v-MOODLETS[a.id].v);
    h+=ms.length?ms.map(m=>{const d=MOODLETS[m.id];const left=m.until?Math.max(0,m.until-G.time):0;return`<div class="row" data-tip="mood:${m.id}">${ico(d.i,24)}<div class="grow"><span class="lbl">${esc(d.l)}</span>${left?`<div class="small">${left>=60?Math.round(left/60)+' hr':Math.ceil(left)+' min'} left</div>`:''}</div><span class="${d.v>0?'pos':'neg'}">${d.v>0?'+':''}${d.v}</span></div>`;}).join(''):`<div class="row small">No moodlets right now. Mood is ${moodLevel(0).l.toLowerCase()}.</div>`;}
+  if(this.tab==='story'){ensurePersona(s);const L=s.likes,D=DREAMS[s.dream.id];
+   h+=`<div class="about"><p class="bio">${esc(bioOf(s))}</p><div class="favs"><span class="chip" data-tip="fav:food">${ico('food',16)} ${esc(foodName(L.food))}</span><span class="chip" data-tip="fav:season">${ico(SEASON_ICO[L.season],16)} ${SEASONS[L.season]}</span><span class="chip" data-tip="fav:color"><i class="sw" style="background:${L.color}"></i> ${colorName(L.color)}</span><span class="chip" data-tip="dream">${ico(D.ic,16)} ${esc(D.l)}</span></div></div>`;
+   const ev=s.story.map((e,i)=>[e,i]).sort((a,b)=>b[0].t-a[0].t||b[1]-a[1]);let last=null;
+   for(const[e]of ev){const d=storyDate(e.t);if(d!==last){h+=`<div class="sday">${esc(d)}</div>`;last=d;}h+=`<div class="row srow">${ico(e.ic,22)}<span>${esc(e.txt)}</span></div>`;}
+   if(!ev.length)h+=`<div class="row small">${esc(s.first)}'s story starts here.</div>`;}
   if(this.tab==='skills'){const L=SKILL_IDS.map(k=>[k,s.skills[k]||0]).sort((a,b)=>b[1]-a[1]);
    h+=L.map(([k,xp])=>{const lv=lvlOf(xp),nx=lv<10?SKILL_XP[lv+1]:SKILL_XP[10],pv=lv<10?SKILL_XP[lv]:SKILL_XP[9],p=lv<10?(xp-pv)/(nx-pv):1;
     return`<div class="row" data-tip="skill:${k}">${ico(k,24)}<div class="grow"><span class="lbl">${SKILLS[k].l}</span> <span class="small">level ${lv}</span><div class="meter"><i style="width:${Math.round(p*100)}%;background:var(--acc2)"></i></div></div><div class="pips">${Array.from({length:10},(_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div></div>`;}).join('');
@@ -93,7 +98,9 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
   if(this.tab==='people'){const L=G.people.filter(p=>p!==s).map(p=>[p,relPeek(s,p)]).filter(([p,r])=>r&&r.met).sort((a,b)=>(b[1].f+b[1].r)-(a[1].f+a[1].r));
    h+=L.length?L.map(([p,r])=>{const c=pcanvas(p).toDataURL();return`<div class="row" data-a="talkto" data-id="${p.id}" data-tip="rel:${p.id}"><img class="ico pp" src="${c}" width="36" height="36" alt=""><div class="grow"><span class="lbl">${esc(p.name)}</span> <span class="small">${relLabel(r)}${p.role==='household'?' · household':''}</span>
     <div class="meter"><i style="width:${Math.abs(r.f)}%;background:${r.f>=0?'var(--good)':'var(--bad)'}"></i></div>${r.r>0?`<div class="meter"><i style="width:${r.r}%;background:#e27aa6"></i></div>`:''}</div></div>`;}).join(''):`<div class="row small">${esc(s.first)} hasn't met anyone yet. Wave down a neighbor walking past, or invite one over by phone.</div>`;}
-  if(this.tab==='wishes'){h+=`<div class="row" data-tip="rewards">${ico('gift',24)}<div class="grow"><span class="lbl">${s.lhp.toLocaleString()} happiness points</span><div class="small">Fulfilled wishes earn points for lifetime rewards.</div></div><button class="btn sm primary" data-a="rewards">Rewards</button></div>`;
+  if(this.tab==='wishes'){ensurePersona(s);const D=DREAMS[s.dream.id],dr=s.dream,stp=D.steps[Math.min(dr.step,D.steps.length-1)],pg=!dr.done&&stp[2]?stp[2](s):null,pf=v=>pg[1]>=1000?money(v):v;
+   h+=`<div class="row dream" data-tip="dream">${ico(D.ic,28)}<div class="grow"><span class="lbl">Dream: ${esc(D.l)}</span><div class="small">${dr.done?'Dream come true!':`Step ${dr.step+1} of ${D.steps.length}: ${esc(stp[0])}${pg?` (${pf(Math.min(pg[0],pg[1]))} of ${pf(pg[1])})`:''}`}</div>${pg?`<div class="meter"><i style="width:${Math.round(clamp(pg[0]/pg[1],0,1)*100)}%;background:var(--acc2)"></i></div>`:''}<div class="pips" style="margin-top:4px">${D.steps.map((_,i)=>`<i class="${i<dr.step?'on':''}"></i>`).join('')}</div></div><button class="btn sm" data-a="dream">${dr.done?'New dream':'Change'}</button></div>`;
+   h+=`<div class="row" data-tip="rewards">${ico('gift',24)}<div class="grow"><span class="lbl">${s.lhp.toLocaleString()} happiness points</span><div class="small">Fulfilled wishes earn points for lifetime rewards.</div></div><button class="btn sm primary" data-a="rewards">Rewards</button></div>`;
    h+=s.wishes.length?s.wishes.map(w=>`<div class="row" data-tip="wish">${ico('star',24)}<div class="grow"><span class="lbl">${esc(w.txt)}</span><div class="small">+${w.pts.toLocaleString()} points</div></div><button class="btn sm" data-a="dropwish" data-id="${w.id}" aria-label="Dismiss wish">${SVG.close}</button></div>`).join(''):`<div class="row small">New wishes will appear soon.</div>`;}
   if(el._h!==h){el._h=h;el.innerHTML=h;}},
  renderPortraits(){const el=$('#portraits');const hh=household();if(G.mode!=='live'||hh.length<2){el.innerHTML='';el._k='';return;}
@@ -171,9 +178,15 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
  careers(s){if(!s)return;const rows=Object.entries(CAREERS).map(([k,C])=>{const L=C.lv[0];return`<div class="row">${ico(C.skill,24)}<div class="grow"><span class="lbl">${C.l}: ${esc(L[0])}</span><div class="small">${money(L[1])}/hr · ${C.days.map(d=>DAYS[d]).join(' ')} · ${hr12(L[2])} to ${hr12(L[3])} · promoted with ${SKILLS[C.skill].l}</div><div class="small">Top job: ${esc(C.lv[4][0])}, ${money(C.lv[4][1])}/hr</div></div><button class="btn sm primary" data-k="${k}" ${s.job&&s.job.career===k?'disabled':''}>Join</button></div>`;}).join('');
   this.modal(`<h2>Find a job for ${esc(s.first)}</h2>${s.job?`<p class="small">Joining a new career replaces ${esc(CAREERS[s.job.career].l)}.</p>`:''}${rows}<div class="actions"><button class="btn" id="mx">Close</button></div>`,()=>{});
   $('#mcard').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&!b.disabled){joinCareer(s,b.dataset.k);this.closeModal();}};$('#mx').onclick=()=>this.closeModal();},
+ dreamPicker(s){const cur=s.dream.id,rows=DREAM_IDS.map(k=>{const D=DREAMS[k];return`<button class="row ${k===cur?'on':''}" data-d="${k}">${ico(D.ic,24)}<div class="grow"><span class="lbl">${esc(D.l)}</span><div class="small">${esc(D.d)}</div></div>${k===cur?'<span class="chip">Now</span>':''}</button>`;}).join('');
+  this.modal(`<h2>${esc(s.first)}'s dream</h2><p class="small">A lifelong goal in four steps. Every step earns happiness points. A new dream starts from step one.</p><div class="dlist">${rows}</div><div class="actions"><button class="btn" id="mx">Close</button></div>`);
+  $('#mcard').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const k=b.dataset.d;this.closeModal();if(k===cur&&!s.dream.done)return;sfx('wish');setDream(s,k);};$('#mx').onclick=()=>this.closeModal();},
+ dreamDone(s,D){sfx('promo');const c=catalogThumb('trophy_dream',0);
+  this.modal(`<h2>${esc(s.first)}'s dream came true!</h2><img src="${c.toDataURL()}" width="${c.width*5}" height="${c.height*5}" alt="" style="image-rendering:pixelated;display:block;margin:4px auto 8px"><p><b>${esc(D.l)}.</b> ${esc(s.first)} earned 5,000 happiness points, and a Dream Trophy is waiting in your inventory.</p><div class="actions"><button class="btn" id="nd">Pick a new dream</button><button class="btn primary" id="mx">Wonderful</button></div>`);
+  $('#mx').onclick=()=>this.closeModal();$('#nd').onclick=()=>{this.closeModal();this.dreamPicker(s);};},
  rewards(s){const rows=REWARDS.map(r=>{const own=s.reward(r.id);return`<div class="row">${ico('gift',24)}<div class="grow"><span class="lbl">${r.l}</span><div class="small">${r.d}</div></div><button class="btn sm ${own?'':'primary'}" data-r="${r.id}" ${own||s.lhp<r.cost?'disabled':''}>${own?'Owned':r.cost.toLocaleString()}</button></div>`;}).join('');
   this.modal(`<h2>Lifetime rewards</h2><p class="small">${esc(s.first)} has ${s.lhp.toLocaleString()} happiness points.</p>${rows}<div class="actions"><button class="btn" id="mx">Close</button></div>`,()=>{});
-  $('#mcard').onclick=e=>{const b=e.target.closest('[data-r]');if(!b||b.disabled)return;const r=REWARDS.find(x=>x.id===b.dataset.r);if(s.lhp<r.cost)return;s.lhp-=r.cost;s.rewards.push(r.id);sfx('promo');toast(`${s.first} earned ${r.l}`,'gift');this.rewards(s);UI.dirty=true;};$('#mx').onclick=()=>this.closeModal();},
+  $('#mcard').onclick=e=>{const b=e.target.closest('[data-r]');if(!b||b.disabled)return;const r=REWARDS.find(x=>x.id===b.dataset.r);if(s.lhp<r.cost)return;s.lhp-=r.cost;s.rewards.push(r.id);sfx('promo');toast(`${s.first} earned ${r.l}`,'gift');remember(s,`Earned ${r.l}`,'gift');this.rewards(s);UI.dirty=true;};$('#mx').onclick=()=>this.closeModal();},
  phone(){const s=selSim();if(!s)return;if(s.away){toast(`${s.first} is away. Select someone at home.`,'phone');return;}
   const known=G.people.filter(p=>p.role==='neighbor'&&!p.onLot).map(p=>[p,relPeek(s,p)]).filter(([p,r])=>r&&r.met).sort((a,b)=>b[1].f-a[1].f);
   const late=hourOf(G.time)>=22||hourOf(G.time)<7;const prod=goodsCount();const prodVal=goodsValue(1);
@@ -274,12 +287,20 @@ function randomPerson(last,body){const app=randomLook(body);return{first:pick(ap
 function randomTraits(){const L=[];const keys=Object.keys(TRAITS);while(L.length<3){const k=pick(keys);if(L.includes(k)||L.some(t=>TRAITS[t].opp===k||TRAITS[k].opp===t))continue;L.push(k);}return L;}
 function previewSprite(app,dir,pose,f){const tmp={id:'cas',app,appKey:'cas'+JSON.stringify(app),_cols:null};return simSprite(tmp,dir,pose||'idle',f||0,'happy');}
 UI.cas=function(mode,sim,opt){const st={mode,sim,cur:0,dir:'down',members:[],back:opt&&opt.back};
- if(mode==='edit')st.members=[{first:sim.first,last:sim.last,app:Object.assign({},sim.app),traits:sim.traits.slice()}];
+ if(mode==='edit'){ensurePersona(sim);st.members=[{first:sim.first,last:sim.last,app:Object.assign({},sim.app),traits:sim.traits.slice(),likes:JSON.parse(JSON.stringify(sim.likes))}];}
  else st.members=[randomPerson(pick(LASTS))];
  this.casSt=st;$('#cas').classList.remove('hidden');this.ctxClose();this.renderCas();};
 UI.renderCas=function(){const st=this.casSt,m=st.members[st.cur],a=m.app,el=$('#cas');const sw=(k,cols,val)=>cols.map((c,i)=>`<button class="sw ${(typeof val==='number'?i===val:c===val)?'on':''}" style="background:${c}" data-k="${k}" data-v="${typeof val==='number'?i:c}" aria-label="${k} option ${i+1}"></button>`).join('');
  const hairBtns=HAIRS.map(hs=>`<button class="opt-ico ${a.hair===hs?'on':''}" data-k="hair" data-v="${hs}" aria-label="${hs} hair"><canvas data-hp="${hs}" width="18" height="18"></canvas></button>`).join('');
  const seg=(k,opts,val)=>opts.map(([v,l])=>`<button class="btn sm ${val===v?'primary':''}" data-k="${k}" data-v="${v}">${l}</button>`).join('');
+ if(!m.likes){m.likes=makeLikes(m.traits);m.dream=dreamFor(m.traits);m.likesAuto=1;}const lk=m.likes,cap=t=>t[0].toUpperCase()+t.slice(1);
+ const pchips=(attr,on,dis)=>PASSION_IDS.map(k=>`<button class="btn sm ${on(k)?'primary':''}" data-${attr}="${k}" ${dis(k)?'disabled':''}>${cap(PASSIONS[k].l)}</button>`).join('');
+ const persona=`<label>Loves (pick 2)</label><div class="line">${pchips('lv',k=>lk.loves.includes(k),k=>lk.hate===k)}</div>
+  <label>Can't stand</label><div class="line">${pchips('ht',k=>lk.hate===k,k=>lk.loves.includes(k))}</div>
+  <label>Favorite food</label><div class="line">${FOODS.map(f=>`<button class="btn sm ${lk.food===f.id?'primary':''}" data-fd="${f.id}">${esc(f.l)}</button>`).join('')}</div>
+  <label>Favorite season</label><div class="line">${SEASONS.map((x,i)=>`<button class="btn sm ${lk.season===i?'primary':''}" data-ss="${i}">${x}</button>`).join('')}</div>
+  <label>Favorite color</label><div class="line">${TOP_COLS.map((c,i)=>`<button class="sw ${lk.color===c?'on':''}" style="background:${c}" data-fc="${c}" aria-label="${COLOR_NAMES[i]}"></button>`).join('')}</div>
+  ${st.mode==='new'?`<label>Lifelong dream</label><div class="line">${DREAM_IDS.map(k=>`<button class="btn sm ${m.dream===k?'primary':''}" data-dr="${k}">${esc(DREAMS[k].l)}</button>`).join('')}</div><p class="small" style="margin:4px 0 0">${esc(DREAMS[m.dream].d)}</p>`:''}`;
  const tsel=m.traits;const traits=Object.entries(TRAITS).map(([k,t])=>{const on=tsel.includes(k),block=!on&&(tsel.length>=3||tsel.some(x=>TRAITS[x].opp===k||t.opp===x));return`<button class="trait ${on?'on':''}" data-t="${k}" ${block?'disabled':''}>${t.l}<small>${t.d}</small></button>`;}).join('');
  el.innerHTML=`<div class="wrap"><div><h2>${st.mode==='edit'?'Change look':'Create a household'}</h2>
   ${st.mode==='new'?`<div class="members" style="margin-top:10px">${st.members.map((x,i)=>`<button class="btn sm ${i===st.cur?'primary':''} ${st.need&&x.traits.length<3?'needm':''}" data-mem="${i}">${esc(x.first||'New')}${x.traits.length<3?` <small>${x.traits.length}/3</small>`:''}</button>`).join('')}${st.members.length<4?'<button class="btn sm" data-mem="add">+ Add person</button>':''}${st.members.length>1?'<button class="btn sm" data-mem="del">Remove</button>':''}</div>`:''}
@@ -292,22 +313,27 @@ UI.renderCas=function(){const st=this.casSt,m=st.members[st.cur],a=m.app,el=$('#
   <label>Top</label><div class="line">${seg('topS',[['tee','T-shirt'],['long','Long sleeves']],a.topS)}</div><div class="line">${sw('top',TOP_COLS,a.top)}</div>
   <label>Bottom</label><div class="line">${seg('botS',[['pants','Pants'],['shorts','Shorts'],['skirt','Skirt']],a.botS)}</div><div class="line">${sw('bot',BOT_COLS,a.bot)}</div>
   <label>Shoes</label><div class="line">${sw('shoes',SHOE_COLS,a.shoes)}</div>
-  ${st.mode==='new'?`<label id="ctl" class="${tsel.length<3&&st.need?'need':''}">Traits (${tsel.length} of 3)${tsel.length<3?` · pick ${3-tsel.length} more`:''}</label><div class="traits">${traits}</div>`:''}</div></div>
+  ${st.mode==='new'?`<label id="ctl" class="${tsel.length<3&&st.need?'need':''}">Traits (${tsel.length} of 3)${tsel.length<3?` · pick ${3-tsel.length} more`:''}</label><div class="traits">${traits}</div>`:''}${persona}</div></div>
   <div class="foot"><button class="btn" data-x="rand">Randomize</button>${G.started?'<button class="btn" data-x="cancel">Cancel</button>':''}<button class="btn primary ${st.mode==='new'&&st.members.some(x=>x.traits.length<3)?'off':''}" data-x="done">${st.mode==='edit'?'Done':'Choose a lot'}</button></div>`;
  el.querySelectorAll('canvas[data-hp]').forEach(c=>{const app=Object.assign({},a,{hair:c.dataset.hp});const sp=previewSprite(app,'down');c.getContext('2d').drawImage(sp,0,0,18,18,0,0,18,18);});
  this.drawCasPrev();
  $('#fn').oninput=e=>{m.first=e.target.value;m.autoName=0;};$('#ln').oninput=e=>{m.last=e.target.value;if(st.mode==='new')st.members.forEach(x=>x.last=m.last);};
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;AU.init();sfx('click');
   if(b.dataset.k){const k=b.dataset.k;let v=b.dataset.v;if(k==='skin'||k==='beard')v=+v;a[k]=v;if(k==='body'&&v==='f')a.beard=0;if(k==='body'&&m.autoName&&st.mode==='new')m.first=pick(v==='f'?FIRSTS_F:FIRSTS_M);this.renderCas();return;}
-  if(b.dataset.t){const k=b.dataset.t;if(m.traits.includes(k))m.traits=m.traits.filter(x=>x!==k);else if(m.traits.length<3)m.traits.push(k);this.renderCas();return;}
+  if(b.dataset.t){const k=b.dataset.t;if(m.traits.includes(k))m.traits=m.traits.filter(x=>x!==k);else if(m.traits.length<3)m.traits.push(k);if(m.likesAuto){m.likes=makeLikes(m.traits);m.dream=dreamFor(m.traits);}this.renderCas();return;}
+  {const L=m.likes,D=b.dataset;let hit=true;
+   if(D.lv){if(L.loves.includes(D.lv))L.loves=L.loves.filter(x=>x!==D.lv);else{L.loves.push(D.lv);if(L.loves.length>2)L.loves.shift();}}
+   else if(D.ht)L.hate=D.ht;else if(D.fd)L.food=D.fd;else if(D.ss)L.season=+D.ss;else if(D.fc)L.color=D.fc;else if(D.dr)m.dream=D.dr;else hit=false;
+   if(hit){m.likesAuto=0;this.renderCas();return;}}
   if(b.dataset.rot){const ds=['down','left','up','right'];st.dir=ds[(ds.indexOf(st.dir)+(+b.dataset.rot)+4)%4];this.drawCasPrev();return;}
   if(b.dataset.mem){if(b.dataset.mem==='add'){st.members.push(randomPerson(st.members[0].last));st.cur=st.members.length-1;}else if(b.dataset.mem==='del'){st.members.splice(st.cur,1);st.cur=0;}else st.cur=+b.dataset.mem;this.renderCas();return;}
-  const x=b.dataset.x;if(x==='rand'){m.app=randomLook(bodyOf(m.app));if(st.mode==='new')m.traits=randomTraits();if(st.mode==='new'&&!m.first)m.first=pick(bodyOf(m.app)==='f'?FIRSTS_F:FIRSTS_M);this.renderCas();}
+  const x=b.dataset.x;if(x==='rand'){m.app=randomLook(bodyOf(m.app));if(st.mode==='new'){m.traits=randomTraits();m.likes=makeLikes(m.traits);m.dream=dreamFor(m.traits);m.likesAuto=1;}if(st.mode==='new'&&!m.first)m.first=pick(bodyOf(m.app)==='f'?FIRSTS_F:FIRSTS_M);this.renderCas();}
   if(x==='cancel'){$('#cas').classList.add('hidden');this.casSt=null;SLOT.fresh=false;if(st.back)this.welcome(st.back);}
   if(x==='done'&&st.mode==='new'){const miss=st.members.findIndex(mm=>mm.traits.length<3);if(miss>=0){st.cur=miss;st.need=1;sfx('bad');this.renderCas();const L=$('#ctl');if(L)L.scrollIntoView({behavior:'smooth',block:'center'});return;}}
-  if(x==='done'){if(st.mode==='edit'){const s=st.sim;s.app=Object.assign({},m.app);s.first=(m.first||s.first).trim().slice(0,14);s.last=(m.last||s.last).trim().slice(0,16);s.refreshApp();$('#cas').classList.add('hidden');this.casSt=null;UI.dirty=true;return;}
+  if(x==='done'){if(st.mode==='edit'){const s=st.sim;s.app=Object.assign({},m.app);s.first=(m.first||s.first).trim().slice(0,14);s.last=(m.last||s.last).trim().slice(0,16);s.refreshApp();if(m.likes.loves.length===2)s.likes=m.likes;$('#cas').classList.add('hidden');this.casSt=null;UI.dirty=true;return;}
    for(const mm of st.members){mm.first=(mm.first||pick(FIRSTS)).trim().slice(0,14)||pick(FIRSTS);mm.last=(mm.last||st.members[0].last||pick(LASTS)).trim().slice(0,16);if(mm.traits.length<3){const fill=randomTraits().filter(t=>!mm.traits.includes(t)&&!mm.traits.some(x=>TRAITS[x].opp===t||TRAITS[t].opp===x));while(mm.traits.length<3&&fill.length)mm.traits.push(fill.shift());}}
-   const defs=st.members.map(mm=>({first:mm.first,last:mm.last,app:mm.app,traits:mm.traits,skills:{}}));
+   for(const mm of st.members){if(!mm.likes){mm.likes=makeLikes(mm.traits);mm.dream=dreamFor(mm.traits);}const L=mm.likes;while(L.loves.length<2){const k=PASSION_IDS.find(p=>!L.loves.includes(p)&&p!==L.hate);L.loves.push(k);}}
+   const defs=st.members.map(mm=>({first:mm.first,last:mm.last,app:mm.app,traits:mm.traits,skills:{},likes:mm.likes,dream:{id:mm.dream,step:0}}));
    $('#cas').classList.add('hidden');TV.open('pick',{defs});}};};
 UI.drawCasPrev=function(){const st=this.casSt;if(!st)return;const c=$('#casPrev');if(!c)return;const sp=previewSprite(st.members[st.cur].app,st.dir,'idle'),k=R.smooth?8:1;if(c.width!==18*k){c.width=18*k;c.height=30*k;c.style.imageRendering=R.smooth?'auto':'pixelated';}const g=c.getContext('2d');g.imageSmoothingEnabled=R.smooth;g.clearRect(0,0,c.width,c.height);g.drawImage(R.smooth?smoothSpr(sp,8):sp,0,0,c.width,c.height);};
 function centerHome(){centerOn(14*T,10*T);}

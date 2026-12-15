@@ -83,6 +83,8 @@ const MOODLETS={
  warm:{l:'Toasty Warm',i:'fire',v:8,dur:120},
  fishing:{l:'Gone Fishing',i:'fish',v:12,dur:240},bigCatch:{l:'The Big One',i:'fish',v:25,dur:480},derby:{l:'Derby Day',i:'trophy',v:16,dur:300},
  parkDay:{l:'Fresh Air',i:'tree',v:12,dur:240},picnic:{l:'Neighborhood Picnic',i:'people',v:20,dur:360},visited:{l:'Good Company',i:'people',v:14,dur:240},marketDay:{l:'Market Day',i:'gardening',v:10,dur:240},
+ lovesIt:{l:'Doing What They Love',i:'heart',v:10,dur:180},hatesIt:{l:'Not My Thing',i:'frown',v:-8,dur:120},favFood:{l:'Favorite Food',i:'food',v:12,dur:240},
+ favSeason:{l:'Favorite Season',i:'leaf',v:6},favColor:{l:'Wearing Their Color',i:'smile',v:4},dreamStep:{l:'A Step Closer',i:'star',v:15,dur:480},dreamDone:{l:'Dream Come True',i:'trophy',v:30,dur:4320},
 };
 function moodLevel(m){
  if(m>=45)return{id:4,l:'Ecstatic',c:'#2fbf5f'};if(m>=15)return{id:3,l:'Happy',c:'#8acb3f'};
@@ -194,6 +196,10 @@ const CATALOG={
  mailbox:{n:'Mailbox',c:null,p:0,w:1,h:1,fixed:1,acts:['payBills']},
  streetlamp:{n:'Street Lamp',c:null,p:0,w:1,h:1,fixed:1,light:{r:84,c:'warm',y:-27}},
  painting:{n:'Painting',c:null,p:0,w:1,h:1,wall:1,decor:2},
+ // keepsakes: given by life moments, never sold, kept in the inventory when put away (state.memo says what they remember)
+ photo_wedding:{n:'Wedding Photo',c:null,p:0,w:1,h:1,wall:1,decor:2,keep:1},
+ fish_mount:{n:'Mounted Golden Carp',c:null,p:0,w:1,h:1,wall:1,decor:2,keep:1},
+ trophy_dream:{n:'Dream Trophy',c:null,p:0,w:1,h:1,decor:3,keep:1},
 };
 const FLOORS={
  grass:{out:1},air:{out:1,air:1},path:{out:1,l:'Stone Path',p:4},dirt:{out:1},side:{out:1},road:{out:1},
@@ -254,8 +260,10 @@ const NEIGHBORS=[
  {first:'Dev',last:'Okafor',app:{body:'m',skin:5,hair:'short',hairC:'#221c22',top:'#f2efe6',topS:'long',bot:'#2f3e5c',botS:'pants',shoes:'#3a2a25',beard:0},traits:['genius','workaholic','loner']},
 ];
 const SAMPLE=[
- {first:'Jamie',last:'Hart',app:{body:'f',skin:1,hair:'ponytail',hairC:'#7b4a2a',top:'#e2a53a',topS:'tee',bot:'#2f3e5c',botS:'pants',shoes:'#a83f3a',beard:0},traits:['foodie','social','cheerful'],job:{career:'culinary',level:0,perf:45},skills:{cooking:280,charisma:120}},
- {first:'Alex',last:'Hart',app:{body:'m',skin:3,hair:'short',hairC:'#221c22',top:'#3e9e9a',topS:'long',bot:'#3a3338',botS:'pants',shoes:'#f2efe6',beard:1},traits:['bookworm','musical','neat'],job:{career:'tech',level:0,perf:40},skills:{logic:300,guitar:110}},
+ {first:'Jamie',last:'Hart',app:{body:'f',skin:1,hair:'ponytail',hairC:'#7b4a2a',top:'#e2a53a',topS:'tee',bot:'#2f3e5c',botS:'pants',shoes:'#a83f3a',beard:0},traits:['foodie','social','cheerful'],job:{career:'culinary',level:0,perf:45},skills:{cooking:280,charisma:120},
+  likes:{loves:['cooking','outdoors'],hate:'computers',food:'pancakes',season:2,color:'#e2a53a'},dream:{id:'chef',step:0}},
+ {first:'Alex',last:'Hart',app:{body:'m',skin:3,hair:'short',hairC:'#221c22',top:'#3e9e9a',topS:'long',bot:'#3a3338',botS:'pants',shoes:'#f2efe6',beard:1},traits:['bookworm','musical','neat'],job:{career:'tech',level:0,perf:40},skills:{logic:300,guitar:110},
+  likes:{loves:['music','reading'],hate:'exercise',food:'chili',season:3,color:'#3e9e9a'},dream:{id:'musician',step:0}},
 ];
 
 // ---------- socials ----------

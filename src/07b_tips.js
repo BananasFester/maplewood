@@ -19,7 +19,9 @@ const MOOD_DESC={hungry:'Hunger is low. Eat something soon.',starving:'Hunger is
  jamming:'Played music and found the groove.',cheerful:'Cheerful trait: always a little happier.',sunshine:'Lifetime reward: a sunny outlook on life.',cozyRain:'Enjoying the sound of rain from indoors.',
  firstSnow:'The first snow of the year!',party:'Went to a great party.',confident:'Practiced in the mirror and feels sure of themselves.',goodBook:'Read a good book.',harvest:'Brought in a big harvest.',
  crowd:'People loved their street performance.',repo:'Something was taken away for unpaid bills.',starry:'Gazed at the stars.',warm:'Warmed up by the wood stove.',
- fishing:'Spent a peaceful afternoon fishing at the lake.',bigCatch:'Landed a rare golden carp!',derby:'Competed in the fishing derby.',parkDay:'Enjoyed some fresh air at the park.',picnic:'Shared a meal with the whole neighborhood.',visited:'Spent time at a friend\'s house.',marketDay:'Sold goods at the farmers market.'};
+ fishing:'Spent a peaceful afternoon fishing at the lake.',bigCatch:'Landed a rare golden carp!',derby:'Competed in the fishing derby.',parkDay:'Enjoyed some fresh air at the park.',picnic:'Shared a meal with the whole neighborhood.',visited:'Spent time at a friend\'s house.',marketDay:'Sold goods at the farmers market.',
+ lovesIt:'Did something they love. Their passions are in the Story tab.',hatesIt:'Did something they can\'t stand. Maybe let someone else do it.',favFood:'Ate their favorite food.',
+ favSeason:'It\'s their favorite time of year.',favColor:'Dressed in their favorite color. Change their look to wear it.',dreamStep:'Took a step toward their lifelong dream.',dreamDone:'Their lifelong dream came true!'};
 const SKILL_INFO={cooking:'Better cooks make tastier meals and unlock new recipes. Train by cooking, reading cookbooks, or watching the cooking show on TV. Helps the Culinary career.',
  logic:'Train by playing chess, studying programming on the computer, reading logic puzzles, or stargazing at night. Helps the Tech career.',
  fitness:'Train on the treadmill or weight rack, by jogging around the block, working out to TV, or dancing. Helps the Sports career.',
@@ -40,7 +42,8 @@ const OBJ_DESC={bed_single:'A snug single bed. Sleep here to restore Energy.',be
  plant_s:'Decoration. Makes the room cozier.',plant_l:'Decoration. A big leafy plant.',rug:'Decoration. Brightens up a room.',rug_big:'Decoration. A large patterned rug.',tank:'Watch the fish to relax. Great decoration.',
  art_wall:'Decoration for the walls.',clock_wall:'Decoration for the walls.',plot:'Plant seeds, water them, then harvest vegetables to cook with or sell.',tree:'Shade and seasonal color.',bush:'Garden decoration.',
  flowers:'Garden decoration.',bench:'A place to sit outside.',grill:'Cook burgers and more outdoors.',mailbox:'Bills arrive here each Monday. Pay within 3 days to avoid a late fee.',
- streetlamp:'Lights the street at night.',stairs:'Leads up to the second floor. People step on at the bottom and come out at the top upstairs.',painting:'A painting made in this house.'};
+ streetlamp:'Lights the street at night.',stairs:'Leads up to the second floor. People step on at the bottom and come out at the top upstairs.',painting:'A painting made in this house.',
+ photo_wedding:'A keepsake from a wedding day. Keepsakes are never sold. Put one away and it goes back to the inventory.',fish_mount:'A Golden Carp, mounted to remember the day it was caught.',trophy_dream:'Given when a lifelong dream comes true.'};
 const HUD_TIPS={clock:['sun','Clock and calendar','Each season lasts 7 days. Weather changes from day to day.'],
  'speed:0':['meh','Pause','Stops the clock. You can still give orders while paused.'],'speed:1':['walk','Normal speed','Time runs at the normal pace.'],
  'speed:2':['walk','Fast','About 3 times faster.'],'speed:3':['walk','Fastest','About 10 times faster. Handy for sleep and work hours.'],
@@ -49,7 +52,7 @@ const HUD_TIPS={clock:['sun','Clock and calendar','Each season lasts 7 days. Wea
  'wel:new':['star','New game','Play the Harts or create your own household. It gets its own save, so other saves are not replaced.'],'zoom:in':['star','Zoom in','Get a closer look. You can also pinch or scroll.'],'zoom:out':['star','Zoom out','See more of the neighborhood. Keep zooming out to see the whole town.'],'zoom:town':['map','Town map','See the whole town: places to visit, community events, neighbors\' homes and lots for sale.'],
  'mode:live':['leaf','Live mode','Play with your household. Tap furniture, people or the floor.'],'mode:buy':['sofa','Buy mode','Shop for furniture and decor, or move and sell what you own.'],
  'mode:build':['hammer','Build mode','Walls, doors, windows, floors and wallpaper.'],phone:['phone','Phone','Call or invite friends, order pizza, throw a party, find a job, sell your harvest and pay bills.'],
- 'tab:mood':['smile','Mood','Traits and the moodlets adding up to their mood.'],'tab:skills':['book','Skills','Skill levels from 0 to 10 and how to train them.'],'tab:job':['job','Career','Job, schedule, pay and promotion progress.'],
+ 'tab:mood':['smile','Mood','Traits and the moodlets adding up to their mood.'],'tab:story':['album','Story','Who they are, and everything that has happened to them so far.'],'tab:skills':['book','Skills','Skill levels from 0 to 10 and how to train them.'],'tab:job':['job','Career','Job, schedule, pay and promotion progress.'],
  'tab:people':['people','Relationships','Everyone they have met. Tap a person to interact.'],'tab:wishes':['star','Wishes','Little goals. Make them come true for happiness points, then spend points on lifetime rewards.'],
  'tool:wall':['wall','Walls','Drag along tile edges to build walls.'],'tool:door':['door','Door','Tap a straight wall to add a door.'],'tool:window':['window','Window','Tap a straight wall to add a window. Lets in daylight.'],
  'lv:1':['stairs','Upstairs','Look at the second floor. In Build mode, build rooms up here on top of the house, then add stairs from Buy mode to reach them.'],
@@ -65,7 +68,9 @@ const spanLeft=m=>m>=60?Math.round(m/60)+' hr':Math.max(1,Math.ceil(m))+' min';
 function objStats(d){const o=[];if(d.energy)o.push('Energy '+'★'.repeat(Math.max(1,d.energy-9)));if(d.comfort)o.push('Comfort '+'★'.repeat(d.comfort));if(d.fun)o.push('Fun '+'★'.repeat(Math.round(d.fun/11)));if(d.decor)o.push('Decor +'+d.decor);return o;}
 function personTip(p){const ml=moodLevel(moodScore(p)),s=selSim();let st=ml.l;if(p.away)st=p.away.kind==='work'?'At work':'Away';else if(p.act&&p.act.id!=='wander')st+=' · '+p.act.label;
  const r=s&&s!==p?relPeek(s,p):null;const job=p.job?CAREERS[p.job.career].lv[p.job.level][0]:'';
- return{i:'people',t:p.name,s:st,b:(p.role==='household'?'Lives here.':p.visit?'Visiting.':'A neighbor.')+(r&&r.met?` ${s.first}: ${relLabel(r)}.`:r?` ${s.first} has not met them yet.`:''),u:p.traits.map(t=>TRAITS[t].l),x:job?'Works as '+job+'.':''};}
+ return{i:'people',t:p.name,s:st,b:(p.role==='household'?'Lives here.':p.visit?'Visiting.':'A neighbor.')+(r&&r.met?` ${s.first}: ${relLabel(r)}.`:r?` ${s.first} has not met them yet.`:''),u:p.traits.map(t=>TRAITS[t].l),x:[job?'Works as '+job+'.':'',factsLine(p)].filter(Boolean).join(' ')};}
+// what the household knows about someone, for tooltips
+function factsLine(p){if(!p.likes)return'';if(p.role==='household')return bioOf(p);const f=knownFacts(p);return f.length?f.map(x=>factText(p,x)).join('. ')+'.':'Chat with them to learn what they love.';}
 function tipData(key){const ix=key.indexOf(':'),k=ix<0?key:key.slice(0,ix),a=ix<0?'':key.slice(ix+1),s=selSim();
  if(HUD_TIPS[key]){const[i,t,b]=HUD_TIPS[key];return{i,t,b};}
  switch(k){
@@ -75,7 +80,12 @@ function tipData(key){const ix=key.indexOf(':'),k=ix<0?key:key.slice(0,ix),a=ix<
   case 'skill':{const sk=SKILLS[a];if(!sk)return null;return{i:a,t:sk.l,s:s?`${s.first}: level ${s.level(a)} of 10`:'',b:SKILL_INFO[a]};}
   case 'trait':{const t=TRAITS[a];return t?{i:'heart',t:t.l,s:'Personality trait',b:t.d}:null;}
   case 'job':{if(!s)return null;if(!s.job)return{i:'job',t:'No job yet',b:'Pick a career from the phone or a computer. Six careers are hiring, and pay rises with each promotion.'};const C=CAREERS[s.job.career];return{i:'job',t:C.lv[s.job.level][0],s:`${C.l} career · level ${s.job.level+1} of 5`,b:`The carpool arrives 30 minutes before each shift. Promotions need full performance and enough ${SKILLS[C.skill].l} skill. A good mood at work raises performance.`};}
-  case 'rel':{const p=personById(a);if(!p||!s)return null;const r=relPeek(s,p);return{i:'people',t:p.name,s:r?relLabel(r):'',b:'The green bar is friendship and the pink bar is romance. Friendly chats grow them; mean actions shrink them. Tap to interact.'};}
+  case 'rel':{const p=personById(a);if(!p||!s)return null;const r=relPeek(s,p);return{i:'people',t:p.name,s:r?relLabel(r):'',b:'The green bar is friendship and the pink bar is romance. Friendly chats grow them; mean actions shrink them. Tap to interact.',x:factsLine(p)};}
+  case 'fav':{if(!s)return null;const L=s.likes;if(a==='food')return{i:'food',t:'Favorite food: '+foodName(L.food),b:'Eating it puts them in a great mood. Cook it, grill it, or order it in.'};
+   if(a==='season')return{i:SEASON_ICO[L.season],t:'Favorite season: '+SEASONS[L.season],b:'A small mood boost all season long.'};
+   if(a==='color')return{i:'smile',t:'Favorite color: '+colorName(L.color),b:'Wearing it on top puts them in a good mood. Use Change Look to dress them in it.'};return null;}
+  case 'dream':{if(!s)return null;const D=DREAMS[s.dream.id];return{i:D.ic,t:'Dream: '+D.l,s:s.dream.done?'Came true':`Step ${s.dream.step+1} of ${D.steps.length}`,b:D.d+' Each step earns happiness points, and the last one leaves a trophy.',u:D.steps.map((x,i)=>(i<s.dream.step?'✓ ':'')+x[0])};}
+  case 'keep':{const it=G.inv.find(x=>x.id===a);if(!it)return null;const d=CATALOG[it.type];return{i:'gift',t:d.n,s:'Keepsake',b:it.memo||OBJ_DESC[it.type]||''};}
   case 'wish':return{i:'star',t:'Wish',b:'Something they would love to do. Make it happen to earn happiness points, or dismiss it to get a new wish later.'};
   case 'rewards':return{i:'gift',t:'Happiness points',b:'Earned from fulfilled wishes. Spend them on lifetime rewards that make life easier.'};
   case 'q':{if(!s)return null;const i=+a,act=i<0?s.act:s.queue[i];if(!act)return null;return{i:act.icon,t:act.label,s:i<0?`Doing now · ${Math.round(actProgress(s)*100)}%`:`Up next · #${i+1}`,b:(act.user?'':'Chosen on their own (free will). ')+'Tap to cancel.'};}
@@ -91,6 +101,7 @@ function worldTip(wx,wy){const s=hitSim(wx,wy);if(s)return personTip(s);
   if(it.kind==='dirty')return{i:'hygiene',t:'Dirty dishes',b:'Makes the home feel messy. Tap to clean up, or do the dishes at the kitchen sink.'};
   if(it.kind==='puddle')return{i:'bladder',t:'Puddle',b:'Makes the home feel messy. Tap to mop it up.'};}
  const o=hitObject(wx,wy,true);if(o){const d=o.def;let st=d.p?'Worth '+money(Math.round(d.p*.6)):'';
+  if(d.keep&&o.state&&o.state.memo)st=o.state.memo;
   if(o.type==='painting'&&o.state&&o.state.title)st=`“${o.state.title}”`+(o.state.value?' · worth '+money(o.state.value):'');
   if(d.plot&&o.state){const p=o.state;st=p.crop?`${CROPS[p.crop].l} · ${Math.floor(p.g)}% grown · water ${Math.round(p.water)}%`:'Empty';}
   return{i:'sofa',t:d.n,s:st,b:OBJ_DESC[o.type]||'',u:(d.acts||[]).map(x=>ACTS[x]&&ACTS[x].l).filter(Boolean).map(l=>l.replace('...','')),x:objStats(d).join(' · ')};}

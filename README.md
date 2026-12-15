@@ -14,6 +14,11 @@ generated town. It runs as a single self-contained web page.
 
 - **Life on the lot.** Sims with needs, moods, traits, skills, wishes and careers. Cook, sleep,
   chat with neighbors, garden, pay the bills at the mailbox.
+- **People with a story.** Everyone has two passions, one thing they can't stand, and a favorite
+  food, season and color, all of which change how they feel. Each person chases a lifelong dream in
+  four steps (Master Chef, Rock Star, Soulmate, Dream Home and more). The Story tab remembers the
+  moments that matter: first kisses, weddings, promotions, a first painting, the Golden Carp. Talk
+  with neighbors to learn what they love, and big moments leave keepsakes to hang at home.
 - **Build and buy.** Drag out rooms, add doors and windows, paint floors and walls, and furnish
   from a catalog. Most furniture turns to face any way. A front door gets a stone path to the
   sidewalk. The house button switches between walls down, cutaway (walls up except in front of
@@ -70,6 +75,7 @@ src/            the game, concatenated in order into one page by build.sh
   03_world.js     the lot grid, walls, floors, rooms, placing objects
   03b_town.js     town generator, house designs, prices, places, events, fish
   04_sim.js       sims: needs, actions, queues, pathfinding, moods, trips away
+  04b_story.js    personality, lifelong dreams, life stories, getting to know people, keepsakes
   05_game.js      time, bills, seasons, saves, starting a household
   06_render.js    lot renderer and camera
   06b_gl.js       WebGL pass that smooths the pixel art

@@ -40,6 +40,15 @@ together and the rules that keep it working.
   short; on a phone every line covers the lot. On phones and short screens the Buy and Build
   panels step away too while placing or dragging (`BB.syncPanel`, class `away`), and use a
   compact layout.
+- Who people are lives in `04b_story.js`. Each person has `likes` (two `PASSIONS`, one they hate, a
+  favorite food, season and color), a `dream` (`DREAMS`, four steps checked by `dreamCheck`), a `story`
+  (memories added with `remember(s, text, icon, key)`; a key keeps a moment from being recorded twice,
+  and a time below zero means before they came to town) and `known` (facts the household has learned
+  about them, from `learnAbout`). Older saves and townsfolk get theirs from `ensurePersona`, seeded by
+  name, so a neighbor has the same personality in every game. Counters the dreams read are in `s.stats`:
+  every `wishEvent` adds one, and `bump` adds the rest. Keepsakes (`def.keep`) are never sold: they go
+  to `G.inv` as `{kind:'keep', type, memo}`, and `stowObject` puts paintings and keepsakes back there
+  when they come off the lot, including when the household moves.
 - People have a body type, `app.body` ('f' or 'm'). Older saves and generated townsfolk have
   none, so always read it through `bodyOf(app)`.
 - Walls have three views, `R.walls` = 'down', 'cut' or 'up' (`setWalls`, saved as `G.settings.walls`;

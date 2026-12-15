@@ -5,7 +5,9 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
  renderBuy(){const el=$('#buy');const cats=CATS.concat(G.inv.length?[['inv','Inventory']]:[]);if(!cats.some(c=>c[0]===this.cat))this.cat='seating';
   let h=`<div class="tabsx">${cats.map(([k,l])=>`<button data-c="${k}" class="${k===this.cat?'on':''}">${l}</button>`).join('')}</div><div class="items" id="bitems"></div>${sayHint('Tap an item, then tap where it goes. Tap something in the house to move or sell it.')}`;
   el.innerHTML=h;const box=$('#bitems');
-  if(this.cat==='inv'){for(const it of G.inv){const d=document.createElement('button');d.className='item';const[c,g]=mkc(14,12);drawWallDecor(g,{type:'painting',state:{art:it.art}},0,0);d.appendChild(this.thumb(c));d.insertAdjacentHTML('beforeend',`<b>${esc(it.title)}</b><span>Worth ${money(it.value)}</span>`);d.onclick=()=>{sfx('click');this.startPlace('painting',{inv:it});};box.appendChild(d);}}
+  if(this.cat==='inv'){for(const it of G.inv){const d=document.createElement('button');d.className='item';
+    if(it.kind==='keep'){const kd=CATALOG[it.type];if(!kd)continue;d.appendChild(this.thumb(catalogThumb(it.type,0)));d.insertAdjacentHTML('beforeend',`<b>${esc(kd.n)}</b><span>Keepsake</span>`);d.dataset.tip='keep:'+it.id;d.onclick=()=>{sfx('click');this.startPlace(it.type,{inv:it});};box.appendChild(d);continue;}
+    const[c,g]=mkc(14,12);drawWallDecor(g,{type:'painting',state:{art:it.art}},0,0);d.appendChild(this.thumb(c));d.insertAdjacentHTML('beforeend',`<b>${esc(it.title)}</b><span>Worth ${money(it.value)}</span>`);d.onclick=()=>{sfx('click');this.startPlace('painting',{inv:it});};box.appendChild(d);}}
   else for(const[k,d]of Object.entries(CATALOG)){if(d.c!==this.cat)continue;const b=document.createElement('button');b.className='item'+(this.placing&&this.placing.type===k&&!this.placing.moving?' sel':'');b.appendChild(this.thumb(catalogThumb(k,0)));
    b.insertAdjacentHTML('beforeend',`<b>${esc(d.n)}</b><span>${money(d.p)}</span>`);b.setAttribute('aria-label',`${d.n}, ${money(d.p)}`);b.dataset.tip='obj:'+k;b.onclick=()=>{sfx('click');this.startPlace(k);};box.appendChild(b);}
   el.querySelector('.tabsx').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;this.cat=b.dataset.c;sfx('click');this.renderBuy();};UI.layout();},
@@ -15,14 +17,14 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
   this.placing={type,variant:o.moving?o.moving.variant:0,rot:o.moving?o.moving.rot:0,x,y,moving:o.moving||null,inv:o.inv||null};this.renderPlaceBar();if(G.mode==='buy'&&!o.moving)this.renderBuy();},
  renderPlaceBar(){const p=this.placing,el=$('#place');if(!p){el.classList.add('hidden');return;}const d=CATALOG[p.type];const ok=canPlace(p.type,p.x,p.y,p.rot,p.moving)===true;
   const price=p.moving||p.inv?0:d.p;
-  el.innerHTML=`${turnsOf(d)?`<button class="btn" data-p="rot" data-tip="place:turn">${SVG.rot} Turn</button>`:''}${d.cols?`<button class="btn" data-p="col"><span class="sw" style="width:20px;height:20px;background:${d.cols[p.variant]}"></span> Color</button>`:''}<button class="btn" data-p="x">Cancel</button><button class="btn ${ok?'good':'off'}" data-p="ok" ${ok?'':'aria-disabled="true"'}>${p.moving?'Move here':p.inv?'Hang it':'Buy '+money(price)}</button>`;
+  el.innerHTML=`${turnsOf(d)?`<button class="btn" data-p="rot" data-tip="place:turn">${SVG.rot} Turn</button>`:''}${d.cols?`<button class="btn" data-p="col"><span class="sw" style="width:20px;height:20px;background:${d.cols[p.variant]}"></span> Color</button>`:''}<button class="btn" data-p="x">Cancel</button><button class="btn ${ok?'good':'off'}" data-p="ok" ${ok?'':'aria-disabled="true"'}>${p.moving?'Move here':p.inv?(d.wall?'Hang it':'Put it here'):'Buy '+money(price)}</button>`;
   el.classList.remove('hidden');el.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p;sfx('click');if(a==='rot'){p.rot=nextRot(d,p.rot);}if(a==='col'){p.variant=(p.variant+1)%d.cols.length;}if(a==='x'){this.cancel();return;}if(a==='ok'){this.confirm();return;}this.renderPlaceBar();};UI.layout();},
  ghostTo(tx,ty){const p=this.placing;if(!p)return;const d=defFor(p.type,p.rot);
   if(d.wall){if(!(W.wt[I(clamp(tx,0,MW-1),clamp(ty,0,MHA-1))]===1)&&isWall(tx,ty+1))ty++;p.x=tx;p.y=ty;}else{p.x=tx-Math.floor((d.w-1)/2);p.y=ty-Math.floor((d.h-1)/2);}this.renderPlaceBar();},
  onGhost(tx,ty){const p=this.placing;if(!p)return false;const d=defFor(p.type,p.rot);return tx>=p.x-1&&tx<=p.x+d.w&&ty>=p.y-1&&ty<=p.y+d.h;},
  confirm(){const p=this.placing;if(!p)return;const d=CATALOG[p.type];const v=canPlace(p.type,p.x,p.y,p.rot,p.moving);if(v!==true){toast(v,'frown');return;}
   if(p.moving){const o=p.moving;o.x=p.x;o.y=p.y;o.rot=p.rot;o.def=defFor(o.type,o.rot);o.variant=p.variant;}
-  else if(p.inv){addObject('painting',p.x,p.y,{state:{art:p.inv.art,title:p.inv.title,value:p.inv.value},price:0});G.inv=G.inv.filter(i=>i!==p.inv);}
+  else if(p.inv){if(p.inv.kind==='keep')addObject(p.type,p.x,p.y,{state:{memo:p.inv.memo},price:0});else addObject('painting',p.x,p.y,{state:{art:p.inv.art,title:p.inv.title,value:p.inv.value},price:0});G.inv=G.inv.filter(i=>i!==p.inv);}
   else{if(G.money<d.p){toast('Not enough money','coin');sfx('bad');return;}G.money-=d.p;addObject(p.type,p.x,p.y,{rot:p.rot,variant:p.variant});for(const s of household())wishEvent(s,'buy',{cat:d.c});}
   refreshWorld();sfx('cash');addParticle({type:'spark',x:p.x*T+8,y:p.y*T,vx:0,vy:-10,life:.8});const keep=!p.moving&&!p.inv;const t=p.type;this.placing=null;$('#place').classList.add('hidden');
   if(keep&&G.money>=d.p&&d.c!=='beds'&&!d.wall&&(d.rug||d.out||d.c==='decor'||d.counter||d.seat||d.plot)){this.startPlace(t);this.placing.x=p.x+d.w<MW?p.x+d.w:p.x;this.placing.y=p.y;this.placing.rot=p.rot;this.placing.variant=p.variant;this.renderPlaceBar();}
@@ -36,9 +38,10 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
  objTap(o,sx,sy){const d=o.def;if(d.fixed){toast(`The ${d.n.toLowerCase()} stays put`,'home');return;}
   // stairs stay while anyone is upstairs or on them, so nobody gets stranded up there
   const used=Object.keys(o.users).length||G.people.some(s=>s.inObj&&s.inObj.o===o)||(d.stairs&&G.people.some(s=>s.onLot&&(lvOf(s.ty())||W.objAt[I(s.tx(),s.ty())]===o)));const val=o.type==='painting'?(o.state.value||100):Math.round((o.price||d.p)*.7);
-  const opts=[{label:'Move',icon:'walk',dis:used,note:used?(d.stairs?'Someone is upstairs':'Someone is using it'):'',fn:()=>this.startPlace(o.type,{moving:o})},
-   {label:`Sell for ${money(val)}`,icon:'coin',dis:used,fn:()=>{G.money+=val;removeObject(o);refreshWorld();sfx('cash');UI.dirty=true;if(G.mode==='buy')this.renderBuy();}}];
-  if(o.type==='painting')opts.push({label:'Take down',icon:'painting',note:'Back to inventory',fn:()=>{G.inv.push({id:uid('v'),kind:'painting',title:o.state.title||'Painting',art:o.state.art,value:o.state.value||100});removeObject(o);refreshWorld();this.renderBuy();}});
+  const opts=[{label:'Move',icon:'walk',dis:used,note:used?(d.stairs?'Someone is upstairs':'Someone is using it'):'',fn:()=>this.startPlace(o.type,{moving:o})}];
+  if(d.keep)opts.push({label:'Put away',icon:'gift',note:'Keepsakes go back to the inventory',fn:()=>{stowObject(o);removeObject(o);refreshWorld();UI.dirty=true;if(G.mode==='buy')this.renderBuy();}});
+  else opts.push({label:`Sell for ${money(val)}`,icon:'coin',dis:used,fn:()=>{G.money+=val;removeObject(o);refreshWorld();sfx('cash');UI.dirty=true;if(G.mode==='buy')this.renderBuy();}});
+  if(o.type==='painting')opts.push({label:'Take down',icon:'painting',note:'Back to inventory',fn:()=>{stowObject(o);removeObject(o);refreshWorld();this.renderBuy();}});
   if(d.cols)opts.push({label:'Change color',icon:'painting',keep:1,fn:()=>{o.variant=((o.variant||0)+1)%d.cols.length;OBJ_SPR.clear();W.groundDirty=true;}});
   UI.ctxOpen(o.type==='painting'?(o.state.title||'Painting'):d.n,'',opts,sx,sy);},
  // ---------- build ----------
@@ -96,7 +99,7 @@ const BB={cat:'seating',placing:null,tool:'room',drag:null,floor:'wood',wp:'crea
    if(!wt)continue;
    const nb0=[[x,y+1],[x,y-1],[x-1,y],[x+1,y]].find(([a,b])=>inMap(a,b)&&!W.wt[I(a,b)]&&!FLOORS[W.floor[I(a,b)]].out);
    if(!lvOf(y)&&builtAbove(x,y)&&!nb0){held++;continue;}
-   const dc=W.decor[i];if(dc){if(dc.type==='painting')G.inv.push({id:uid('v'),kind:'painting',title:dc.state.title||'Painting',art:dc.state.art,value:dc.state.value||100});else G.money+=Math.round(dc.price*.7);removeObject(dc);}
+   const dc=W.decor[i];if(dc){if(!stowObject(dc))G.money+=Math.round(dc.price*.7);removeObject(dc);}
    G.money+=Math.round((wt===1?BUILD_COST.wall:wt===2?BUILD_COST.door:BUILD_COST.window)*.5);W.wt[i]=0;const nb=nb0;W.floor[i]=nb?W.floor[I(nb[0],nb[1])]:lvOf(y)?'air':(isOutdoor(x,y+1)?'grass':W.floor[i]);n++;}
   if(held)toast('Something upstairs rests on that wall. Take down what is above it first.','wall');
   if(n){refreshWorld();repathAll();sfx('build');UI.dirty=true;}},
