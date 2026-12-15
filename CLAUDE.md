@@ -72,6 +72,17 @@ together and the rules that keep it working.
   `G.trip` is set, `serialize` saves the home lot with everyone at home (`tripSave`), Buy and Build are
   off, and anything that would touch the house (moving, parties, pizza) waits. Water is the `water`
   floor (`wet`, blocks walking); fishing spots sit in the water and face the dock.
+- Furniture and decor (`01b_shop.js`, art in `02b_furniture.js`, behavior in `04d_home.js`). Newer items
+  are added to `CATALOG` in `01b_shop.js`. Their tier (`tierOf`: Basic, Classic, Luxury, Dream) comes from
+  the price unless `t` is set. Quality shows in a few fields: `q` (better or worse meals, showers,
+  coffee), `xpq` (skills learned faster), `bathtub`, `fire`. Hanging lights (`hang`) sit on the floor
+  layer like rugs, so people walk under them. Curtains (`curtain`) are wall decor that only goes on a
+  back window. A room's level (`roomLevel`: Plain, Cozy, Lovely, Stunning) comes from its decor for its
+  size and gives the cozy, lovely or stunning mood. Luxury items give `finerThings` or `pampered` when
+  used (`homeTouch`). Pay rises steeply up the ladder (`PAY_STEP`), and reaching the fourth level
+  gives the career's gift (`CAREER_GIFT`, a keepsake). Floors are saved by one letter (`FCODE`), so a
+  new floor needs an unused letter. Wallpapers are saved by their place in `WALLPAPERS`, so new ones go
+  at the end.
 - People have a body type, `app.body` ('f' or 'm'). Older saves and generated townsfolk have
   none, so always read it through `bodyOf(app)`.
 - Walls have three views, `R.walls` = 'down', 'cut' or 'up' (`setWalls`, saved as `G.settings.walls`;

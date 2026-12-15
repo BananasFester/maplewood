@@ -28,7 +28,7 @@ const NEEDS=[
  {id:'hunger',l:'Hunger',decay:5.4},{id:'energy',l:'Energy',decay:4.6},{id:'bladder',l:'Bladder',decay:7.2},
  {id:'hygiene',l:'Hygiene',decay:3.6},{id:'fun',l:'Fun',decay:4.8},{id:'social',l:'Social',decay:3.6}];
 const NEED_IDS=NEEDS.map(n=>n.id);
-const SKILLS={cooking:{l:'Cooking'},logic:{l:'Logic'},fitness:{l:'Fitness'},charisma:{l:'Charisma'},painting:{l:'Painting'},guitar:{l:'Guitar'},gardening:{l:'Gardening'},fishing:{l:'Fishing'}};
+const SKILLS={cooking:{l:'Cooking'},logic:{l:'Logic'},fitness:{l:'Fitness'},charisma:{l:'Charisma'},painting:{l:'Painting'},guitar:{l:'Music'},gardening:{l:'Gardening'},fishing:{l:'Fishing'}};
 const SKILL_IDS=Object.keys(SKILLS);
 const SKILL_XP=[0,120,300,560,900,1350,1900,2600,3450,4450,5600];
 const lvlOf=xp=>{let l=0;while(l<10&&xp>=SKILL_XP[l+1])l++;return l;};
@@ -42,7 +42,7 @@ const TRAITS={
  loner:{l:'Loner',d:'Social drains slowly. Small talk is tiring.',opp:'social'},
  foodie:{l:'Foodie',d:'Cooks better meals and learns Cooking faster.'},
  artistic:{l:'Artistic',d:'Paints faster. Paintings sell for more.'},
- musical:{l:'Musical',d:'Learns Guitar faster. Music is extra fun.'},
+ musical:{l:'Musical',d:'Learns Music faster. Playing is extra fun.'},
  green:{l:'Green Thumb',d:'Plants grow faster. Learns Gardening faster.'},
  nightowl:{l:'Night Owl',d:'Lively at night, groggy in the morning.'},
  workaholic:{l:'Workaholic',d:'Better at work, and work is less draining.'},
@@ -70,7 +70,7 @@ const MOODLETS={
  promoted:{l:'Promoted!',i:'trophy',v:30,dur:1440},fired:{l:'Fired',i:'frown',v:-30,dur:1440},
  goodWork:{l:'Great Day at Work',i:'job',v:12,dur:240},badWork:{l:'Rough Day at Work',i:'job',v:-12,dur:240},
  skipped:{l:'Skipped Work',i:'frown',v:-10,dur:240},comfy:{l:'Comfy',i:'smile',v:6},
- cozy:{l:'Cozy Home',i:'home',v:10},messy:{l:'Messy House',i:'frown',v:-8},
+ cozy:{l:'Cozy Room',i:'home',v:10},lovely:{l:'Lovely Room',i:'home',v:16},stunning:{l:'Stunning Room',i:'star',v:24},finerThings:{l:'The Finer Things',i:'star',v:8,dur:240},pampered:{l:'Pampered',i:'heart',v:14,dur:360},espresso:{l:'Perfect Espresso',i:'energy',v:8,dur:180},hotTub:{l:'Hot Tub Bliss',i:'hygiene',v:14,dur:300},inspired:{l:'Inspired',i:'star',v:8,dur:240},messy:{l:'Messy House',i:'frown',v:-8},
  embarrassed:{l:'Embarrassed',i:'frown',v:-20,dur:240},caffeinated:{l:'Caffeinated',i:'energy',v:6,dur:120},
  workoutHigh:{l:'Workout High',i:'fitness',v:12,dur:180},wish:{l:'Wish Fulfilled',i:'star',v:12,dur:240},
  masterpiece:{l:'Made a Masterpiece',i:'painting',v:25,dur:480},inspired:{l:'Inspired',i:'painting',v:10,dur:180},

@@ -28,9 +28,10 @@ function famLabel(a,b){if(!a||!b)return'';const f=bodyOf(b.app)==='f';if((a.pare
  if(isFamily(a,b))return f?'Sister':'Brother';return'';}
 
 // ---------- what each age can do ----------
-const YOUNG_NO={child:new Set(['cook','cookGroup','grill','coffee','freelance','findJob','busk','lift','run','speech','payBills','chatOnline']),teen:new Set(['findJob'])};
+const YOUNG_NO={child:new Set(['cook','cookGroup','grill','coffee','freelance','findJob','busk','lift','run','speech','payBills','chatOnline','prepWork','globeBar']),teen:new Set(['findJob','prepWork','globeBar'])};
+const YOUNG_ONLY=new Set(); // things only children do (toys, the play set)
 // true, a reason it's off (shown greyed out), or 'hide' when it makes no sense for them at all
-function ageOK(s,id){if(id==='homework')return schoolAge(s)||'hide';const st=stageOf(s),N=YOUNG_NO[st];if(N&&N.has(id))return st==='teen'?'Teens are busy with school':'Not for kids';return true;}
+function ageOK(s,id){if(id==='homework')return schoolAge(s)||'hide';if(YOUNG_ONLY.has(id))return stageOf(s)==='child'||'hide';const st=stageOf(s),N=YOUNG_NO[st];if(N&&N.has(id))return st==='teen'?'Teens are busy with school':'Not for kids';return true;}
 // romance is for grown-ups who aren't family; grown-ups are never mean to kids; babies are cared for, not talked to
 function socialOK(a,b,key){const S=SOCIALS[key];if(!S||isBaby(a)||isBaby(b))return false;
  if((S.rom||S.special==='moveIn')&&(!isGrown(a)||!isGrown(b)||isFamily(a,b)))return false;
@@ -143,7 +144,8 @@ function finishSchool(s){const a=s.away,sc=s.school,g0=gradeOf(sc.perf),m=(moodS
  else toast(`${s.first} is home from school`,'book');
  if(a.stay)backToStay(s);UI.dirty=true;}
 // grown-ups help with homework; kids do it after school (once a day it counts)
-function homeworkAct(s,o){return useAct('homework',o,'sit','read',{min:40,max:40,rates:{fun:-4},xp:{logic:40},onEnd:(s,a,st)=>{if(st.el>=36&&s.school){s.school.hw=true;bump(s,'homework');wishEvent(s,'homework');toast(`${s.first} finished their homework`,'book');}}});}
+function homeworkAct(s,o){if(!o.def.seat)return A('homework','Do Homework','book',[U(o,'pc','type',{min:40,max:40,rates:{fun:-4},xp:{logic:46},onEnd:(s,a,st)=>{if(st.el>=36&&s.school){s.school.hw=true;bump(s,'homework');wishEvent(s,'homework');toast(`${s.first} finished their homework`,'book');}}})],{obj:o});
+ return useAct('homework',o,'sit','read',{min:40,max:40,rates:{fun:-4},xp:{logic:40},onEnd:(s,a,st)=>{if(st.el>=36&&s.school){s.school.hw=true;bump(s,'homework');wishEvent(s,'homework');toast(`${s.first} finished their homework`,'book');}}});}
 
 // ---------- a long life ----------
 function lifeSpan(s){const t=(s.story||[]).find(e=>e.k==='born');return t?`${storyDate(t.t)} to ${storyDate(G.time)}`:storyDate(G.time);}

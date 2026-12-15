@@ -57,7 +57,7 @@ function refreshMoodlets(s){
  pair('hygiene',30,12,'smelly','stinky');pair('fun',30,12,'bored','verybored');pair('social',28,10,'lonely','verylonely');
  setM(s,'content',NEED_IDS.every(k=>N[k]>=72));setM(s,'cheerful',s.has('cheerful'));setM(s,'sunshine',s.reward('sunshine'));
  setM(s,'comfy',!!(s.act&&s.act.comfy&&s.inObj));
- const r=s.onLot?roomOf(s.tx(),s.ty()):null;setM(s,'cozy',!!(r&&roomCozy(r)));
+ const r=s.onLot?roomOf(s.tx(),s.ty()):null,rl=r?roomLevel(r):0;setM(s,'cozy',rl===1);setM(s,'lovely',rl===2);setM(s,'stunning',rl===3);
  const mess=G.items.filter(i=>i.kind==='dirty'||i.kind==='puddle').length;setM(s,'messy',s.role==='household'&&!s.has('slob')&&mess>=(s.has('neat')?1:3));
  setM(s,'cozyRain',G.weather==='rain'&&s.onLot&&isInt(s.tx(),s.ty()));
  if(s.likes){setM(s,'favSeason',G.season===s.likes.season);setM(s,'favColor',s.app.top===s.likes.color);}
@@ -117,8 +117,9 @@ function slotsFor(o,kind){
    for(let i=0;i<w;i++){if(!r)add('s'+i,X+i,Y+1,(X+i)*T+8,Y*T+13,'down',true,{alt:[[X-1,Y],[X+w,Y]]});else add('s'+i,X+i,Y-1,(X+i)*T+8,Y*T+12,'up',true,{alt:[[X-1,Y],[X+w,Y]]});}break;}
   case 'lie':{for(let i=0;i<w;i++){const c=[];if(i===0)c.push([X-1,Y+1],[X-1,Y]);if(i===w-1)c.push([X+w,Y+1],[X+w,Y]);c.push([X+i,Y+h]);
     add('b'+i,c[0][0],c[0][1],(X+i)*T+8,Y*T+16,'down',true,{alt:c.slice(1),lie:1});}break;}
-  case 'in':{const off=d.inPos||(o.type==='tub'?[12,6]:o.type==='toilet'||o.type==='toilet_lux'?[8,13]:[8,11]),idir=d.inDir==='up'?OPPF[face]:face;
-   if(r===0){add('i',X,Y+h,X*T+off[0],Y*T+off[1],d.inDir||'down',true,{alt:[[X-1,Y],[X+w,Y],[X+1,Y+h]],lie:o.type==='tub'?1:0});break;}
+  case 'soak':{for(let i=0;i<2;i++)add('k'+i,X+i,Y+h,(X+i)*T+9+i*-2,Y*T+23,'down',true,{alt:[[i?X+w:X-1,Y+1],[i?X+w:X-1,Y]]});break;}
+  case 'in':{const off=d.inPos||(d.bathtub?[12,6]:o.type==='toilet'||o.type==='toilet_lux'?[8,13]:[8,11]),idir=d.inDir==='up'?OPPF[face]:face;
+   if(r===0){add('i',X,Y+h,X*T+off[0],Y*T+off[1],d.inDir||'down',true,{alt:[[X-1,Y],[X+w,Y],[X+1,Y+h]],lie:d.bathtub?1:0});break;}
    const toi=o.type==='toilet'||o.type==='toilet_lux',px=r===2?(toi?7:8):r===3?(toi?9:8):off[0],py=r===1?(toi?8:off[1]-1):(toi?11:off[1]);
    add('i',X+vx,Y+vy,X*T+px,Y*T+py,idir,true,{alt:r===1?[[X-1,Y],[X+1,Y]]:[[X,Y-1],[X,Y+1]]});break;}
   case 'chess':add('c0',X,Y+1,X*T+8,(Y+1)*T+9,'up',false);add('c1',X,Y-1,X*T+8,(Y-1)*T+9,'down',false);break;
@@ -154,10 +155,10 @@ const STEP={
    if(st.onDo&&st.onDo(s,a,st)===false){st.ph='exit';st.xt=0;st.ok=false;return'run';}return'run';}
   if(st.ph==='do'){if(!objAlive(o)){s.inObj=null;return'fail';}st.el+=dm;s.dir=st.sl.dir;s.anim.pose=st.pose||'use';
    if(st.rates)for(const k in st.rates){s.needs[k]=clamp(s.needs[k]+st.rates[k]*(k==='fun'&&st.rates[k]>0?funMul(s,a):1)*dm/60,0,100);}
-   if(st.xp)for(const k in st.xp)gainXP(s,k,st.xp[k]*dm/60);if(st.tick)st.tick(s,a,st,dm);
+   if(st.xp)for(const k in st.xp)gainXP(s,k,st.xp[k]*(o.def.xpq||1)*dm/60);if(st.tick)st.tick(s,a,st,dm);
    let done=st.el>=(st.max||60);if(st.fill&&s.needs[st.fill]>=99.5&&st.el>=(st.min||0))done=true;if(st.until&&st.until(s,a,st))done=true;
    if(a.cancel&&st.el>=.3)done=true;if(!done&&st.el>(st.min||0)&&urgentOther(s,st))done=true;
-   if(!done)return'run';st.ph='exit';st.xt=0;st.ok=!a.cancel;s.anim.pose='idle';if(st.onEnd)st.onEnd(s,a,st);dm=0;}
+   if(!done)return'run';st.ph='exit';st.xt=0;st.ok=!a.cancel;s.anim.pose='idle';if(st.onEnd)st.onEnd(s,a,st);if(st.ok)homeTouch(s,o,st);dm=0;}
   if(st.ph==='exit'){st.xt+=dm;if(st.sl.inside){const k=clamp(st.xt/.5,0,1);s.x=lerp(st.sl.px,st.sl.ax*T+8,k);s.y=lerp(st.sl.py,st.sl.ay*T+9,k);if(k<1)return'run';}
    s.inObj=null;delete o.users[st.sl.key];return st.ok===false&&!a.cancel?'fail':'done';}
   return'run';},
@@ -197,8 +198,8 @@ const ACTS={
    onEnd:(s,a,st)=>{a.sleeping=0;if(st.el>=300&&s.needs.energy>=88){addMood(s,o.def.lux?'dreamy':'wellRested');wishEvent(s,'rested');}else if(st.el<150&&s.needs.energy<45)addMood(s,'groggy');}})},
  nap:{l:'Take a Nap',i:'zzz',adv:{energy:2.2},autoIf:s=>s.needs.energy<48&&!isNight(),build:(s,o)=>useAct('nap',o,'lie','sleep',{fill:'energy',min:30,max:90,rates:{energy:o.def.energy*.85},onDo:(s,a)=>{a.sleeping=1;},onEnd:(s,a)=>{a.sleeping=0;}})},
  relax:{l:'Relax',i:'smile',adv:{fun:.5,energy:.4},build:(s,o)=>useAct('relax',o,'lie','lieAwake',{min:20,max:60,rates:{energy:2,fun:6}})},
- sit:{l:'Sit',i:'smile',vis:1,adv:{energy:.35,fun:.2},build:(s,o)=>useAct('sit',o,'sit','sit',{min:15,max:40,rates:{energy:1.5,fun:1.5}})},
- doze:{l:'Doze Off',i:'zzz',adv:{energy:1.7},autoIf:s=>s.needs.energy<38,build:(s,o)=>useAct('doze',o,'sit','doze',{fill:'energy',min:30,max:90,rates:{energy:7}})},
+ sit:{l:'Sit',i:'smile',vis:1,adv:{energy:.35,fun:.2},build:(s,o)=>useAct('sit',o,'sit','sit',{min:15,max:40,rates:{energy:1.5*(1+(o.def.comfort||0)*.25),fun:1.5*(1+(o.def.comfort||0)*.25)}})},
+ doze:{l:'Doze Off',i:'zzz',adv:{energy:1.7},autoIf:s=>s.needs.energy<38,build:(s,o)=>useAct('doze',o,'sit','doze',{fill:'energy',min:30,max:90,rates:{energy:7*(1+(o.def.comfort||0)*.12)}})},
  snack:{l:'Grab a Snack',i:'food',adv:{hunger:2},autoIf:s=>s.needs.hunger<62,avail:()=>G.money>=4||'Not enough money',
   build:(s,o)=>useAct('snack',o,'front','eat',{min:12,max:12,rates:{hunger:130},onDo:(s)=>{pay(4,s);}})},
  homework:{l:'Do Homework',i:'book',adv:{fun:.15},skill:'logic',trait:{bookworm:.5,genius:.5},autoIf:s=>schoolAge(s)&&s.school&&!s.school.hw&&hourOf(G.time)>=15,avail:s=>!s.school||!s.school.hw||'Already done for today',build:(s,o)=>homeworkAct(s,o)},
@@ -207,13 +208,13 @@ const ACTS={
  cookGroup:{l:'Cook for Everyone...',i:'cooking',menu:'recipes',group:1,avail:()=>household().filter(p=>p.onLot).length>1||'Only one person is home'},
  cleanAll:{l:'Do the Dishes',i:'hygiene',avail:()=>G.items.some(i=>i.kind==='dirty')||'No dirty dishes'},
  coffee:{l:'Make Coffee',i:'energy',adv:{energy:1.3},autoIf:s=>s.needs.energy<58&&hourOf(G.time)>=5&&hourOf(G.time)<14,
-  build:(s,o)=>A('coffee','Make Coffee','energy',[U(o,'front','use',{min:4,max:4,onDo:s=>pay(2,s)}),{k:'wait',pose:'drink',min:5,onEnd:(s)=>{s.needs.energy=clamp(s.needs.energy+18,0,100);s.needs.bladder=clamp(s.needs.bladder-10,0,100);addMood(s,'caffeinated');}}])},
+  build:(s,o)=>A('coffee','Make Coffee','energy',[U(o,'front','use',{min:4,max:4,onDo:s=>pay(2,s)}),{k:'wait',pose:'drink',min:5,onEnd:(s)=>{s.needs.energy=clamp(s.needs.energy+18+(o.def.q||0)*7,0,100);s.needs.bladder=clamp(s.needs.bladder-10,0,100);addMood(s,o.def.q?'espresso':'caffeinated');if(o.def.q)s.needs.fun=clamp(s.needs.fun+10,0,100);}}])},
  toilet:{l:'Use Toilet',i:'bladder',vis:1,adv:{bladder:5},autoIf:s=>s.needs.bladder<55,
   build:(s,o)=>useAct('toilet',o,'in','toilet',{fill:'bladder',min:4,max:14,rates:{bladder:650*(o.def.rate||1)},onEnd:(s)=>{if(s.has('neat')||chance(.3)){const sk=nearestObj(s,x=>x.def.bsink||x.def.sink);if(sk&&s.role==='household')enqueue(s,ACTS.washHands.build(s,sk),true);}}})},
  shower:{l:'Take a Shower',i:'hygiene',adv:{hygiene:3.2},autoIf:s=>s.needs.hygiene<55,
-  build:(s,o)=>useAct('shower',o,'in','shower',{fill:'hygiene',min:10,max:40,rates:{hygiene:260},tick:(s,a,st,dm)=>{if(chance(dm*1.5))addParticle({type:'steam',x:o.x*T+4+rnd()*8,y:o.y*T-6,vx:0,vy:-10,life:1.4});},onEnd:(s)=>{if(s.needs.hygiene>=95)addMood(s,'fresh');}})},
+  build:(s,o)=>useAct('shower',o,'in','shower',{fill:'hygiene',min:10,max:40,rates:{hygiene:260*(1+(o.def.q||0)*.2),fun:(o.def.q||0)*6},tick:(s,a,st,dm)=>{if(chance(dm*1.5))addParticle({type:'steam',x:o.x*T+4+rnd()*8,y:o.y*T-6,vx:0,vy:-10,life:1.4});},onEnd:(s)=>{if(s.needs.hygiene>=95||o.def.q)addMood(s,'fresh');}})},
  bath:{l:'Take a Bath',i:'hygiene',adv:{hygiene:3,fun:.6},autoIf:s=>s.needs.hygiene<60,
-  build:(s,o)=>useAct('bath',o,'in','bath',{fill:'hygiene',min:25,max:70,rates:{hygiene:170,fun:22},onEnd:(s,a,st)=>{if(st.el>=25)addMood(s,'bathBliss');}})},
+  build:(s,o)=>useAct('bath',o,'in','bath',{fill:'hygiene',min:25,max:70,rates:{hygiene:170*(1+(o.def.q||0)*.2),fun:22*(1+(o.def.q||0)*.3)},onEnd:(s,a,st)=>{if(st.el>=25)addMood(s,'bathBliss');}})},
  washHands:{l:'Wash Hands',i:'hygiene',vis:1,adv:{hygiene:.7},autoIf:s=>s.needs.hygiene<85,build:(s,o)=>useAct('washHands',o,'front','use',{min:3,max:3,rates:{hygiene:180}})},
  brushTeeth:{l:'Brush Teeth',i:'hygiene',adv:{hygiene:.9},autoIf:s=>s.needs.hygiene<80&&(hourOf(G.time)<10||hourOf(G.time)>20),build:(s,o)=>useAct('brushTeeth',o,'front','use',{min:5,max:5,rates:{hygiene:150}})},
  watchTV:{l:'Watch TV',i:'fun',vis:1,adv:{fun:2.3},trait:{couch:1.2},build:(s,o)=>tvAct('watchTV','Watch TV',s,o,{fill:'fun',min:30,max:180,rates:{fun:o.def.fun*(s.has('couch')?1.5:1),energy:.5}})},
@@ -226,7 +227,7 @@ const ACTS={
   build:(s,o)=>pcAct('freelance','Freelance Coding','coin',s,o,{min:60,max:240,rates:{fun:-6,energy:-4},xp:{logic:30},tick:(s,a,st,dm)=>{st.earn=(st.earn||0)+(12+s.level('logic')*9)*(o.def.q?1.2:1)*dm/60;if(st.earn>=20){earn(Math.floor(st.earn),s);st.earn-=Math.floor(st.earn);}}})},
  study:{l:'Study Programming',i:'logic',skill:'logic',build:(s,o)=>pcAct('study','Study Programming','logic',s,o,{min:60,max:180,rates:{fun:-3},xp:{logic:60}})},
  findJob:{l:'Find a Job...',i:'job',ui:1},
- dance:{l:'Dance',i:'note',vis:1,adv:{fun:1.9},trait:{musical:.8,athletic:.3},build:(s,o)=>useAct('dance',o,'near','dance',{fill:'fun',min:20,max:90,rates:{fun:26*(s.has('musical')?1.3:1),energy:-6},xp:{fitness:10},onDo:()=>{o.state.on=1;},onEnd:()=>{o.state.on=0;}})},
+ dance:{l:'Dance',i:'note',vis:1,adv:{fun:1.9},trait:{musical:.8,athletic:.3},build:(s,o)=>useAct('dance',o,'near','dance',{fill:'fun',min:20,max:90,rates:{fun:26*(s.has('musical')?1.3:1)*(1+(o.def.q||0)*.2),energy:-6},xp:{fitness:10},onDo:()=>{o.state.on=1;},onEnd:()=>{o.state.on=0;}})},
  readNovel:{l:'Read a Novel',i:'book',vis:1,adv:{fun:1.4},trait:{bookworm:1.3},build:(s,o)=>readAct('readNovel','Read a Novel',s,o,{fill:'fun',min:30,max:120,rates:{fun:16*(s.has('bookworm')?1.7:1)},onEnd:(s,a,st)=>{if(s.has('bookworm')&&(st.el||0)>=30)addMood(s,'goodBook');}})},
  readCooking:{l:'Read a Cookbook',i:'cooking',skill:'cooking',build:(s,o)=>readAct('readCooking','Read a Cookbook',s,o,{min:60,max:120,rates:{fun:3},xp:{cooking:40}})},
  readLogic:{l:'Read Logic Puzzles',i:'logic',skill:'logic',build:(s,o)=>readAct('readLogic','Read Logic Puzzles',s,o,{min:60,max:120,rates:{fun:3},xp:{logic:40}})},
@@ -235,7 +236,7 @@ const ACTS={
  paint:{l:'Paint',i:'painting',adv:{fun:.8},skill:'painting',trait:{artistic:1.4},build:(s,o)=>useAct('paint',o,'front','paint',{min:60,max:240,rates:{fun:s.has('artistic')?20:9},xp:{painting:70},
   onDo:()=>{if(!o.state.art)o.state.art=randomArt(0);o.state.prog=o.state.prog||0;},tick:(s,a,st,dm)=>{o.state.prog+=(25+6*s.level('painting'))*(s.has('artistic')?1.3:1)*dm/60;},until:()=>o.state.prog>=100,onEnd:(s)=>{if(o.state.prog>=100)finishPainting(s,o);}})},
  playGuitar:{l:'Play Guitar',i:'guitar',vis:1,adv:{fun:1.2},skill:'guitar',trait:{musical:1.4},build:(s,o)=>useAct('playGuitar',o,'front','guitar',{min:30,max:150,rates:{fun:s.has('musical')?24:15},xp:{guitar:70},onDo:()=>{o.state.out=1;},tick:(s,a,st,dm)=>{if(chance(dm*.8))addParticle({type:'note',x:s.x+rnd()*10-5,y:s.y-24,vx:rnd()*10-5,vy:-14,life:1.6});},onEnd:(s,a,st)=>{o.state.out=0;if(st.el>=60)addMood(s,'jamming');}})},
- busk:{l:'Busk for Tips',i:'coin',avail:s=>s.level('guitar')>=3||'Needs Guitar 3',build:(s,o)=>buskAct(s,o)},
+ busk:{l:'Busk for Tips',i:'coin',avail:s=>s.level('guitar')>=3||'Needs Music 3',build:(s,o)=>buskAct(s,o)},
  run:{l:'Jog on Treadmill',i:'fitness',adv:{fun:0},skill:'fitness',trait:{athletic:1.4},build:(s,o)=>useAct('run',o,'in','run',{min:30,max:120,rates:{energy:-12,hygiene:-10,fun:s.has('athletic')?14:-3},xp:{fitness:75},onEnd:(s,a,st)=>{if(st.el>=40){addMood(s,'workoutHigh');wishEvent(s,'workout');}}})},
  lift:{l:'Lift Weights',i:'fitness',skill:'fitness',trait:{athletic:1.2},build:(s,o)=>useAct('lift',o,'front','lift',{min:30,max:90,rates:{energy:-10,hygiene:-9,fun:s.has('athletic')?12:-3},xp:{fitness:70},onEnd:(s,a,st)=>{if(st.el>=40){addMood(s,'workoutHigh');wishEvent(s,'workout');}}})},
  speech:{l:'Practice Speech',i:'charisma',skill:'charisma',trait:{social:.5},build:(s,o)=>useAct('speech',o,'front','talk',{min:30,max:90,rates:{fun:-2},xp:{charisma:60}})},
@@ -290,7 +291,7 @@ function buyIngredients(s,rc){if(rc.produce){if(totalProduce()<rc.produce){toast
  if(G.money<rc.cost){toast('Not enough money for ingredients','coin');return false;}pay(rc.cost,s);return true;}
 function makeDish(s,rc,stove,fridge,group){const lv=s.level('cooking');
  const burn=lv<5&&chance(Math.max(0,.22-lv*.05-(s.has('foodie')?.08:0)));
- let q=lv*.9+(stove.def.q||0)*1.2+(fridge&&fridge.def.q?.6:0)+(s.has('foodie')?2:0)-rc.lvl*.3+(rnd()*4-2);
+ let q=lv*.9+(stove.def.q||0)*1.2+(fridge&&fridge.def.q?.6*fridge.def.q:0)+(s.has('foodie')?2:0)-rc.lvl*.3+(rnd()*4-2);
  const tier=burn?0:q<2?1:q<4.5?2:q<7?3:4;const n=group?Math.max(2,household().filter(p=>p.onLot).length+G.people.filter(p=>p.onLot&&p.visit&&p.visit.kind!=='walker').length):1;
  if(tier>=3)wishEvent(s,'meal');if(tier===4){bump(s,'amazing');remember(s,`Cooked an amazing ${rc.l.toLowerCase()}`,'cooking','amazing1');}return{recipe:rc.id,label:rc.l,q:tier,hunger:rc.hunger*[.5,.9,1,1.1,1.2][tier],servings:n,fresh:!!rc.fresh,c:rc.c,cook:s.id};}
 function surfaceSpots(){const L=[];for(const o of G.objects){const d=o.def;if(!(d.surf||d.counter||d.stove||d.grill)||d.sink)continue;for(let i=0;i<d.w;i++){const x=o.x+i,y=o.y;if(!G.items.some(it=>it.x===x&&it.y===y))L.push({o,x,y});}}return L;}

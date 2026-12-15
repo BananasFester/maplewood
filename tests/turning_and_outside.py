@@ -118,7 +118,7 @@ async def main():
         await pg.tap('#zoom [data-z="walls"]'); await pg.wait_for_timeout(200)
         await pg.tap('#modes [data-m="buy"]'); await pg.wait_for_timeout(300)
         await pg.tap('#buy [data-c="electronics"]'); await pg.wait_for_timeout(200)
-        await pg.tap('#bitems .item'); await pg.wait_for_timeout(200)
+        await pg.tap('#bitems .item:has-text("Retro Box TV")'); await pg.wait_for_timeout(200)
         await pg.tap('#place [data-p="rot"]'); await pg.wait_for_timeout(100)
         await pg.tap('#place [data-p="rot"]'); await pg.wait_for_timeout(100)
         print('phone Turn button cycles', await pg.evaluate("()=>__ML.BB.placing.rot"))

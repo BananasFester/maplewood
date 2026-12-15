@@ -202,7 +202,10 @@ body.smooth .item canvas{image-rendering:auto}
 .item{flex:none;width:112px;border:2px solid var(--edge);border-radius:14px;background:#fff;padding:6px 6px 8px;text-align:center;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px}
 .item canvas{width:64px;height:64px;image-rendering:pixelated;display:block}
 .item b{display:block;font-size:13px;line-height:1.15;min-height:30px;font-weight:800}
-.item span{font-size:13px;color:#3f8a35;font-weight:900}
+.item span{font-size:13px;color:#3f8a35;font-weight:900}.item span.no{color:#b24a3a}.item.dim canvas{opacity:.55}
+.item .tier{font-style:normal;font-size:10px;font-weight:900;color:#fff;border-radius:6px;padding:0 6px;line-height:15px;letter-spacing:.02em}
+.shopbar{display:flex;gap:6px;align-items:center;margin-top:6px}.shopbar button{flex:none;min-height:32px;padding:3px 10px;border-radius:10px;border:2px solid var(--edge);background:var(--paper2);font-weight:800;font-size:13px}
+.shopbar button.on{background:var(--acc);color:#fff}.shopbar .hv{margin-left:auto;font-size:12px;font-weight:800;opacity:.8;white-space:nowrap}
 .item.sel{border-color:var(--acc);box-shadow:0 0 0 3px rgba(232,102,46,.35)}
 .hint{font-size:13px;color:var(--ink2);margin:4px 2px 0}
 .exrow{margin-top:4px;display:flex;align-items:center;gap:8px}.exrow .tabsx{flex:1;min-width:0}.exrow .exl{flex:none;width:74px;font-size:13px;font-weight:800;line-height:1.15;margin-left:2px}.exrow .exl small{display:block;font-weight:700;color:var(--ink2)}
@@ -217,7 +220,8 @@ body.mouse .btn:not(:disabled):hover,body.mouse .pill button:hover{filter:bright
 @media(max-width:560px),(max-height:560px){#buy,#build{padding:8px}
  #buy .tabsx button,#build .tabsx button{min-height:34px;padding:3px 10px;font-size:13px}
  #buy .items{gap:6px;padding:6px 2px 2px}#buy .item{width:86px;padding:4px 4px 5px;border-radius:12px;gap:1px}#buy .item canvas{width:44px;height:44px}
- #buy .item b{font-size:12px;min-height:28px;line-height:1.15}#buy .item span{font-size:12px}
+ #buy .item b{font-size:12px;min-height:28px;line-height:1.15}#buy .item span{font-size:12px}#buy .item .tier{font-size:9px;line-height:13px}
+ .shopbar{margin-top:4px}.shopbar button{min-height:28px;padding:2px 8px;font-size:12px}
  #buy .hint{display:none}#build .hint{font-size:12px;line-height:1.25}#build .exrow~.hint{display:none}
  .exrow{margin-top:3px}.exrow .tabsx button{min-height:32px;padding:2px 8px}.exrow .exl{width:64px;font-size:12px}}
 @media(min-width:1000px) and (min-height:600px){#buy,#build{max-width:min(900px,calc(100vw - 110px))}}

@@ -75,7 +75,7 @@ function finishWork(s){const{C,L,pay:wage,start,end}=shiftOf(s);const j=s.job;co
  toast(`${s.first} is home from work: +${money(amt)}, performance ${gain>=0?'+':''}${gain}`,'job');
  if(j.perf>=100&&j.level<4){const need=PROMO[j.level+1];if(s.level(C.skill)>=need){j.level++;j.perf=35;const bonus=C.lv[j.level][1]*8;G.money+=bonus;addMood(s,'promoted');s.stats.peak=Math.max(s.stats.peak||0,j.level+1);wishCheck(s);
    remember(s,j.level>=4?`Reached the top: ${C.lv[j.level][0]}`:`Promoted to ${C.lv[j.level][0]}`,'trophy');townNews(j.level>=4?`${s.name} made it to the top: ${C.lv[j.level][0]}!`:`${s.name} was promoted to ${C.lv[j.level][0]}.`,'trophy',1);
-   toast(`${s.first} was promoted to ${C.lv[j.level][0]}! Bonus ${money(bonus)}`,'trophy');sfx('promo');addParticle({type:'confetti',x:s.x,y:s.y-20,life:2});}
+   toast(`${s.first} was promoted to ${C.lv[j.level][0]}! Bonus ${money(bonus)}`,'trophy');sfx('promo');addParticle({type:'confetti',x:s.x,y:s.y-20,life:2});careerGift(s);}
   else toast(`${s.first} needs ${SKILLS[C.skill].l} level ${need} to be promoted`,C.skill);}
  checkFired(s);for(const p of household())wishCheck(p);UI.dirty=true;}
 function checkFired(s){const j=s.job;if(!j)return;if(j.perf<=0){if(j.warned){toast(`${s.first} was fired from ${CAREERS[j.career].l}`,'frown');addMood(s,'fired');remember(s,`Lost the job as ${CAREERS[j.career].lv[j.level][0]}`,'frown');s.job=null;sfx('bad');}else{j.warned=1;j.perf=10;toast(`${s.first}'s boss is not happy. One more slip and they're out.`,'frown');}}else if(j.perf>30)j.warned=0;}
@@ -157,7 +157,7 @@ const WISH_T={
  chess:{gen:()=>G.objects.some(o=>o.type==='chess')?{txt:'Play a game of chess',pts:250}:null,ev:'chess'},
  tips:{gen:s=>s.level('guitar')>=3?{txt:'Earn $40 busking',pts:450}:null,ev:'tips'},
  call:{gen:()=>({txt:'Catch up with a friend on the phone',pts:200}),ev:'call'},
- cozy:{gen:()=>W.rooms.some(r=>roomCozy(r))?null:{txt:'Decorate a room until it feels cozy',pts:450},chk:s=>s.moodlets.some(m=>m.id==='cozy')},
+ cozy:{gen:()=>W.rooms.some(r=>roomCozy(r))?null:{txt:'Decorate a room until it feels cozy',pts:450},chk:s=>s.moodlets.some(m=>m.id==='cozy'||m.id==='lovely'||m.id==='stunning')},
  homework:{gen:s=>schoolAge(s)&&s.school&&!s.school.hw?{txt:'Finish my homework',pts:200}:null,ev:'homework'},
  grade:{gen:s=>schoolAge(s)&&s.school&&s.school.perf<80?{txt:'Get an A at school',pts:600}:null,chk:s=>!!s.school&&s.school.perf>=80},
  baby:{gen:s=>stageOf(s)==='adult'&&partnerOf(s)&&household().length<HH_MAX&&!household().some(p=>isBaby(p))?{txt:'Grow the family',pts:800}:null,ev:'baby'},

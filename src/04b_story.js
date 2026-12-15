@@ -9,7 +9,7 @@ const PASSIONS={
  reading:{l:'reading',acts:['readNovel','readLogic','readGarden','readCooking'],trait:['bookworm'],out:['library']},
  tv:{l:'watching TV',acts:['watchTV','watchCooking','watchWorkout'],trait:['couch']},
  games:{l:'games',acts:['playGames','chess'],trait:['genius']},
- music:{l:'music',acts:['playGuitar','busk','dance'],trait:['musical']},
+ music:{l:'music',acts:['playGuitar','busk','dance','playPiano'],trait:['musical']},
  art:{l:'painting',acts:['paint'],trait:['artistic'],out:['museum']},
  exercise:{l:'working out',acts:['run','lift','watchWorkout'],trait:['athletic'],out:['gym']},
  gardening:{l:'gardening',acts:['plant','water','harvest'],trait:['green'],out:['market']},
@@ -36,8 +36,8 @@ const DREAMS={
   ['Finish a painting',s=>nst(s,'painting')>=1],['Reach Painting level 5',s=>s.level('painting')>=5],
   ['Paint a masterpiece',s=>nst(s,'masterpiece')>=1],['Finish 15 paintings',s=>nst(s,'painting')>=15,s=>[nst(s,'painting'),15]]]},
  musician:{l:'Rock Star',w:'being a rock star',ic:'guitar',trait:['musical'],d:'From the living room to the big stage.',steps:[
-  ['Reach Guitar level 3',s=>s.level('guitar')>=3],['Earn $100 busking',s=>nst(s,'tipsEarned')>=100,s=>[Math.round(nst(s,'tipsEarned')),100]],
-  ['Reach Guitar level 7',s=>s.level('guitar')>=7],['Reach Guitar level 10',s=>s.level('guitar')>=10]]},
+  ['Reach Music level 3',s=>s.level('guitar')>=3],['Earn $100 busking',s=>nst(s,'tipsEarned')>=100,s=>[Math.round(nst(s,'tipsEarned')),100]],
+  ['Reach Music level 7',s=>s.level('guitar')>=7],['Reach Music level 10',s=>s.level('guitar')>=10]]},
  soulmate:{l:'Soulmate',w:'finding a soulmate',ic:'heart',trait:['charmer'],d:'Find the one, and keep falling for them.',steps:[
   ['Start a romance',s=>!!partnerOf(s)],['Get married',s=>{const r=spouseRel(s);return!!(r&&r.married);}],
   ['Be head over heels (romance 90)',s=>{const r=spouseRel(s);return!!(r&&r.r>=90);}],

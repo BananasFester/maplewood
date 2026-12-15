@@ -30,6 +30,13 @@ generated town. It runs as a single self-contained web page.
   sidewalk. The house button switches between walls down, cutaway (walls up except in front of
   rooms) and walls up with the roof on, where you pick the siding, roof, shutters and front door.
   Build a second story on top of the house and add stairs to reach it.
+- **Decorate.** About 130 things to buy, from a $45 stool to a $12,500 concert grand, each marked
+  Basic, Classic, Luxury or Dream. Sort the shop by price or show only what you can afford. Hang
+  curtains on windows and chandeliers from the ceiling, lay parquet or onyx, and paper the walls in
+  damask or gilded panels. Finer things feel better: a room goes from Plain to Cozy, Lovely and
+  Stunning and lifts everyone's mood, a spa shower or a hot tub for two pampers, and a library or a
+  grand piano teaches skills faster. Top jobs pay about ten times a starting wage, and the fourth
+  rung of each career comes with a one of a kind gift from work.
 - **A procedural town.** Every new household gets its own town: streets, a lake, a park, a
   downtown and neighbors. Start on an empty lot, or in a starter home that comes furnished or
   unfurnished. Everything fits the $20,000 starting budget.
@@ -82,13 +89,16 @@ page. Redraw the icons with `python3 tools/icons/make_icons.py` after a build.
 src/            the game, concatenated in order into one page by build.sh
   00_head.html    page shell and all CSS
   01_core.js      constants and data: needs, traits, skills, moods, catalog, careers, neighbors
+  01b_shop.js     the bigger catalog: tiers, luxury furniture, floors, wallpaper, career gifts
   02_art.js       pixel art drawn in code: furniture, sims, portraits, icons
+  02b_furniture.js art for the newer furniture, curtains, wall art, floor and wall patterns
   03_world.js     the lot grid, walls, floors, rooms, placing objects
   03b_town.js     town generator, house designs, prices, places, events, fish
   03c_folk.js     the townspeople, their daily lives, town news and the Gazette
   04_sim.js       sims: needs, actions, queues, pathfinding, moods, trips away
   04b_story.js    personality, lifelong dreams, life stories, getting to know people, keepsakes
   04c_life.js     life stages, birthdays, babies, school, growing old
+  04d_home.js     room levels, finer-things moods, pay steps, career gifts, home actions
   05_game.js      time, bills, seasons, saves, starting a household
   06_render.js    lot renderer and camera
   06b_gl.js       WebGL pass that smooths the pixel art

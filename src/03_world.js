@@ -84,7 +84,7 @@ function computeTall(){W.hasUp=false;for(let i=N_TILES;i<N_ALL;i++)if(W.wt[i]||!
 }
 function indexObjects(){
  W.objAt.fill(null);W.decor.fill(null);
- for(const o of G.objects){if(o.def.wall){W.decor[I(o.x,o.y)]=o;continue;}if(o.def.rug)continue;
+ for(const o of G.objects){if(o.def.wall){W.decor[I(o.x,o.y)]=o;continue;}if(o.def.rug||o.def.hang)continue;
   for(let dy=0;dy<o.def.h;dy++)for(let dx=0;dx<o.def.w;dx++)if(inMap(o.x+dx,o.y+dy))W.objAt[I(o.x+dx,o.y+dy)]=o;
   // stairs also fill the opening above them upstairs
   if(o.def.stairs)for(const[sx,sy]of stairInfo(o).steps)if(inMap(sx,sy+UP))W.objAt[I(sx,sy+UP)]=o;}
@@ -128,7 +128,7 @@ function roomDecorAll(){
  for(const it of G.items||[])if(it.kind==='dirty'||it.kind==='puddle'){const r=W.room[I(it.x,it.y)];if(r>=0)W.rooms[r].decor-=1.5;}
 }
 function roomOf(x,y){const r=inMap(x,y)?W.room[I(x,y)]:-1;return r>=0?W.rooms[r]:null;}
-function roomCozy(r){return r&&r.decor>=2+r.size/8;}
+function roomCozy(r){return !!r&&roomLevel(r)>=1;}
 
 // ---------- pathfinding ----------
 const DIRS8=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
@@ -185,12 +185,14 @@ function roomAt(x,y){return inMap(x,y)?W.room[I(x,y)]:-2;}
 function sameSide(o,x,y){return roomAt(o.x,o.y)===roomAt(x,y);}
 function canPlace(type,x,y,rot,ignore){
  const d=defFor(type,rot);
+ if(d.curtain){if(!inLot(x,y))return'Off the lot';const i=I(x,y);if(W.wt[i]!==3||!W.tall[i])return'Hang curtains on a back window';const e=W.decor[i];if(e&&e!==ignore)return'Curtains are already here';return true;}
  if(d.wall){if(!inLot(x,y))return'Off the lot';const i=I(x,y);if(W.wt[i]!==1||!W.tall[i])return'Hang on a back wall';const e=W.decor[i];if(e&&e!==ignore)return'Something is already here';return true;}
  if(d.stairs&&lvOf(y))return'Stairs go on the ground floor';
  for(let dy=0;dy<d.h;dy++)for(let dx=0;dx<d.w;dx++){const tx=x+dx,ty=y+dy;if(!inLot(tx,ty)||lvOf(ty)!==lvOf(y))return'Off the lot';const i=I(tx,ty);
   if(W.wt[i])return'Blocked by a wall';const f=W.floor[i];if(f==='road'||f==='side')return'Not on the street';if(FLOORS[f].air)return'There is no floor here';
   const sk=W.stairKeep.get(i);if(sk&&sk!==ignore&&!d.rug)return'Keep the stairs clear';
   if(d.rug){for(const o of G.objects)if(o!==ignore&&o.def.rug&&tx>=o.x&&tx<o.x+o.def.w&&ty>=o.y&&ty<o.y+o.def.h)return'Rugs cannot overlap';continue;}
+  if(d.hang){if(FLOORS[f].out)return'Hang it indoors';for(const o of G.objects)if(o!==ignore&&o.def.hang&&o.x===tx&&o.y===ty)return'A light already hangs here';continue;}
   const oa=W.objAt[i];if(oa&&oa!==ignore)return'Something is in the way';
   if(doorFront(tx,ty))return'Keep the doorway clear';
   if((d.tree||d.plot)&&!FLOORS[f].out)return'Needs to go outside';}
