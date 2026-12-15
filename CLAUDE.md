@@ -49,6 +49,19 @@ together and the rules that keep it working.
   every `wishEvent` adds one, and `bump` adds the rest. Keepsakes (`def.keep`) are never sold: they go
   to `G.inv` as `{kind:'keep', type, memo}`, and `stowObject` puts paintings and keepsakes back there
   when they come off the lot, including when the household moves.
+- The townspeople live in `03c_folk.js`. Each `'private'` lot has a family (`lotFolk`), made from the lot
+  seed (never `genTown`'s RNG), with ids like `fL12.0`. They are light records until they show up (a walker,
+  a visit, a trip): `folkSim` makes them a `Sim` with role 'neighbor' and `p.folk` set. Only people the
+  household has met are saved (`keepPerson`), and `pruneFolk` drops the rest each day. Their lives
+  (`folkDay`, each morning) change jobs, partners and homes in `G.town.folk[id]`; read them through
+  `castOf` / `castById`, never the raw record. News goes in `G.town.news` (`townNews`, pass `hh` for the
+  household's own) and the Gazette shows the last week.
+- Trips (`07e_trip.js`) are visitable community lots. `travelTo(poi, ids)` puts the home lot away in
+  `G.trip.home` (`lotSnap`), loads `tripPlan(kind)` in its place, and marks the people left behind as
+  away kind 'stay' (they look after themselves, and still go to work). `goHome` puts it all back. While
+  `G.trip` is set, `serialize` saves the home lot with everyone at home (`tripSave`), Buy and Build are
+  off, and anything that would touch the house (moving, parties, pizza) waits. Water is the `water`
+  floor (`wet`, blocks walking); fishing spots sit in the water and face the dock.
 - People have a body type, `app.body` ('f' or 'm'). Older saves and generated townsfolk have
   none, so always read it through `bodyOf(app)`.
 - Walls have three views, `R.walls` = 'down', 'cut' or 'up' (`setWalls`, saved as `G.settings.walls`;

@@ -49,7 +49,7 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
   const pb=$('#phoneBtn');const tag=G.bills?'<span class="tag">$</span>':'';if(pb._t!==tag){pb._t=tag;pb.innerHTML=`<img class="ico" width="30" height="30" alt="" src="${iconURL('phone')}">${tag}`;}
   const hh=household().filter(p=>p.onLot&&!p.away);const allAsleep=hh.length===0||hh.every(p=>p.act&&p.act.sleeping);$('#skip').textContent=hh.length?'Everyone is asleep. Skip ahead':'Everyone is out. Skip ahead';
   $('#skip').classList.toggle('hidden',!(allAsleep&&G.mode==='live'&&!G.skip&&G.speed>0&&!this.modalOpen()&&G.started&&!this.welcomeOn));
-  this.renderQueue();this.renderSheetLive();if(this.dirty){this.renderPortraits();if(this.open)this.renderTab();this.dirty=false;}else if(this.open&&(this.tab==='mood'||this.tab==='job'))this.renderTab();
+  this.renderQueue();this.renderSheetLive();if(this.dirty){tripHud();this.renderPortraits();if(this.open)this.renderTab();this.dirty=false;}else if(this.open&&(this.tab==='mood'||this.tab==='job'))this.renderTab();
   this.layout();},
  renderQueue(){const s=selSim();const el=$('#queue');if(!s||G.mode!=='live'){el.innerHTML='';return;}
   let h='';if(s.act&&s.act.id!=='wander'){h+=`<button class="qchip cur ${s.act.user?'':'auto'}" data-i="-1" data-tip="q:-1" style="--p:${Math.round(actProgress(s)*100)}%" aria-label="Cancel ${esc(s.act.label)}">${ico(s.act.icon,24)}</button><span class="qname">${esc(s.act.label)}</span>`;}
@@ -69,7 +69,7 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
  renderSheetLive(){const s=selSim();if(!s)return;const ml=moodLevel(moodScore(s));
   const sp=$('#sp');if(sp._k!==s.appKey){sp._k=s.appKey;sp.innerHTML='';sp.appendChild(pcanvas(s));}sp.style.setProperty('--mood',ml.c);
   $('#sname').textContent=s.name;
-  let st=ml.l;if(s.away)st=s.away.kind==='work'?`At work until ${hr12(shiftOf(s).end)}`:s.away.kind==='jog'?'Out jogging':s.away.kind==='out'?`At ${destName(s.away.dest)}`:'Away';else if(s.act&&s.act.id!=='wander')st+=' · '+s.act.label;
+  let st=ml.l;if(s.away)st=s.away.kind==='work'?`At work until ${hr12(shiftOf(s).end)}`:s.away.kind==='jog'?'Out jogging':s.away.kind==='out'?`At ${destName(s.away.dest)}`:s.away.kind==='stay'?'At home':'Away';else if(s.act&&s.act.id!=='wander')st+=' · '+s.act.label;
   const top=s.moodlets.slice().sort((a,b)=>Math.abs(MOODLETS[b.id].v)-Math.abs(MOODLETS[a.id].v)).slice(0,3);
   const mh=`<span class="dot" style="--mood:${ml.c}"></span><span>${esc(st)}</span><span class="mini">${top.map(m=>ico(MOODLETS[m.id].i,16)).join('')}</span>`;
   const sm=$('#smood');if(sm._h!==mh){sm._h=mh;sm.innerHTML=mh;}
@@ -108,7 +108,7 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
   for(const p of hh){const b=document.createElement('button');b.className='pbtn'+(p.id===G.sel?' sel':'')+(p.away?' away':'');b.dataset.id=p.id;b.dataset.tip='sim:'+p.id;b.style.setProperty('--mood',moodLevel(moodScore(p)).c);b.setAttribute('aria-label','Select '+p.name);b.appendChild(pcanvas(p));
    if(p.away){const bd=document.createElement('span');bd.className='badge';bd.innerHTML=ico(p.away.kind==='work'?'job':p.away.kind==='out'?'map':'fitness',16);b.appendChild(bd);}el.appendChild(b);}},
  // ---------- modes ----------
- setMode(m){if(m===G.mode)return;setTimeout(syncFloors,0);if(BB.autoWalls&&m!=='build'){const w=BB.autoWalls;BB.autoWalls=0;setWalls(w);}
+ setMode(m){if(m===G.mode)return;if(G.trip&&(m==='buy'||m==='build')){toast('You can only buy and build at home. Tap Go home first.','home');return;}setTimeout(syncFloors,0);if(BB.autoWalls&&m!=='build'){const w=BB.autoWalls;BB.autoWalls=0;setWalls(w);}
   if(m==='live'&&G.fresh&&G.started){const miss=homeChecks().filter(c=>!c.ok);const go=()=>{G.fresh=false;this.setMode('live');sfx('good');toast(`Welcome home! The ${household()[0].last} household moved in.`,'home');autosave(true);};
    if(miss.length){this.confirm('Move in now?',`Your home is still missing: ${miss.map(c=>esc(c.l.toLowerCase())).join(', ')}. Needs start dropping once the clock runs.`,'Move in anyway',go);return;}G.fresh=false;setTimeout(()=>toast(`Welcome home! The ${household()[0].last} household moved in.`,'home'),50);sfx('good');}
   this.ctxClose();if(m!=='live'&&this.welcomeOn)this.hideWelcome();G.mode=m;$('#sheet').classList.toggle('hidden',m!=='live');$('#buy').classList.toggle('hidden',m!=='buy');$('#build').classList.toggle('hidden',m!=='build');
@@ -184,16 +184,24 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
  dreamDone(s,D){sfx('promo');const c=catalogThumb('trophy_dream',0);
   this.modal(`<h2>${esc(s.first)}'s dream came true!</h2><img src="${c.toDataURL()}" width="${c.width*5}" height="${c.height*5}" alt="" style="image-rendering:pixelated;display:block;margin:4px auto 8px"><p><b>${esc(D.l)}.</b> ${esc(s.first)} earned 5,000 happiness points, and a Dream Trophy is waiting in your inventory.</p><div class="actions"><button class="btn" id="nd">Pick a new dream</button><button class="btn primary" id="mx">Wonderful</button></div>`);
   $('#mx').onclick=()=>this.closeModal();$('#nd').onclick=()=>{this.closeModal();this.dreamPicker(s);};},
+ // the weekly paper: the last seven days of town news (the household's own news stands out), then the week ahead
+ gazette(){const d0=dayOf(G.time),N=((G.town&&G.town.news)||[]).filter(n=>d0-n.d<7).slice().reverse().slice(0,12),ev=nextEvents(4);
+  const sea=G.season!==3?`Fish are biting at ${esc((TOWN.pois.find(p=>p.kind==='lake')||{name:'the lake'}).name)}. Pack a rod.`:'The lake is cold, but the fish are still down there.';
+  this.modal(`<div class="gz"><h2>${esc(gazetteName())}</h2><div class="small">${esc(storyDate(G.time))} · Free, as always</div></div>
+   <div class="sec">Around town</div>${N.length?N.map(n=>`<div class="row ${n.hh?'gzh':''}">${ico(n.ic,22)}<span>${esc(n.txt)}</span></div>`).join(''):'<p class="small">A quiet week in town. Nothing much to report.</p>'}
+   <div class="sec">Coming up</div>${ev.map(x=>`<div class="row">${ico('star',22)}<span><b>${esc(x.today?'Today':DAYS[wday(x.day*1440)])}</b>: ${esc(x.e.l)}, ${hr12(x.e.from)} to ${hr12(x.e.to)}</span></div>`).join('')}
+   <div class="sec">Notes</div><p class="small">${sea}</p><div class="actions"><button class="btn primary" id="mx">Done</button></div>`);$('#mx').onclick=()=>this.closeModal();},
  rewards(s){const rows=REWARDS.map(r=>{const own=s.reward(r.id);return`<div class="row">${ico('gift',24)}<div class="grow"><span class="lbl">${r.l}</span><div class="small">${r.d}</div></div><button class="btn sm ${own?'':'primary'}" data-r="${r.id}" ${own||s.lhp<r.cost?'disabled':''}>${own?'Owned':r.cost.toLocaleString()}</button></div>`;}).join('');
   this.modal(`<h2>Lifetime rewards</h2><p class="small">${esc(s.first)} has ${s.lhp.toLocaleString()} happiness points.</p>${rows}<div class="actions"><button class="btn" id="mx">Close</button></div>`,()=>{});
   $('#mcard').onclick=e=>{const b=e.target.closest('[data-r]');if(!b||b.disabled)return;const r=REWARDS.find(x=>x.id===b.dataset.r);if(s.lhp<r.cost)return;s.lhp-=r.cost;s.rewards.push(r.id);sfx('promo');toast(`${s.first} earned ${r.l}`,'gift');remember(s,`Earned ${r.l}`,'gift');this.rewards(s);UI.dirty=true;};$('#mx').onclick=()=>this.closeModal();},
  phone(){const s=selSim();if(!s)return;if(s.away){toast(`${s.first} is away. Select someone at home.`,'phone');return;}
   const known=G.people.filter(p=>p.role==='neighbor'&&!p.onLot).map(p=>[p,relPeek(s,p)]).filter(([p,r])=>r&&r.met).sort((a,b)=>b[1].f-a[1].f);
-  const late=hourOf(G.time)>=22||hourOf(G.time)<7;const prod=goodsCount();const prodVal=goodsValue(1);
+  const late=hourOf(G.time)>=22||hourOf(G.time)<7||!!G.trip;const prod=goodsCount();const prodVal=goodsValue(1);
   const h=`<h2>${esc(s.first)}'s phone</h2>
   <div class="sec">Friends</div>${known.length?known.map(([p,r])=>`<div class="row"><img class="ico pp" src="${pcanvas(p).toDataURL()}" width="36" height="36" alt=""><div class="grow"><span class="lbl">${esc(p.name)}</span><div class="small">${relLabel(r)}</div></div><button class="btn sm" data-c="${p.id}">Chat</button><button class="btn sm primary" data-v="${p.id}" ${late?'disabled':''}>Invite</button></div>`).join(''):`<p class="small">No numbers yet. Meet neighbors when they walk past on the sidewalk.</p>`}
   <div class="sec">Around town</div>
-  <div class="row">${ico('food',24)}<div class="grow"><span class="lbl">Order pizza</span><div class="small">$30 · 4 slices, here in about 40 minutes</div></div><button class="btn sm primary" data-x="pizza" ${G.money<30?'disabled':''}>Order</button></div>
+  <div class="row">${ico('book',24)}<div class="grow"><span class="lbl">${esc(gazetteName())}</span><div class="small">What's new with the neighbors this week</div></div><button class="btn sm" data-x="paper">Read</button></div>
+  <div class="row">${ico('food',24)}<div class="grow"><span class="lbl">Order pizza</span><div class="small">$30 · 4 slices, here in about 40 minutes</div></div><button class="btn sm primary" data-x="pizza" ${G.money<30||G.trip?'disabled':''}>Order</button></div>
   <div class="row">${ico('star',24)}<div class="grow"><span class="lbl">Throw a party</span><div class="small">$80 · up to 4 neighbors arrive in an hour</div></div><button class="btn sm primary" data-x="party" ${G.money<80||late||G.party?'disabled':''}>Plan</button></div>
   <div class="row">${ico('gardening',24)}<div class="grow"><span class="lbl">Sell harvest and fish</span><div class="small">${prod?`${prod} items for ${money(prodVal)}. The Saturday market pays more.`:'Nothing to sell yet'}</div></div><button class="btn sm" data-x="sell" ${prod?'':'disabled'}>Sell</button></div>
   <div class="row">${ico('job',24)}<div class="grow"><span class="lbl">${s.job?esc(CAREERS[s.job.career].lv[s.job.level][0]):'Find a job'}</span><div class="small">${s.job?'Change careers':'Six careers are hiring'}</div></div><button class="btn sm" data-x="job">Careers</button></div>
@@ -203,7 +211,7 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
   $('#mcard').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
    if(b.dataset.c){const p=personById(b.dataset.c);enqueue(s,A('call','Call '+p.first,'phone',[{k:'wait',pose:'phone',min:20,max:20,rates:{social:36,fun:6},onEnd:(s)=>{const r=rel(s,p);r.f=clamp(r.f+5,-100,100);r.last=G.time;wishEvent(s,'call');}}]));this.closeModal();}
    if(b.dataset.v){const p=personById(b.dataset.v);const r=rel(s,p);enqueue(s,A('call','Invite '+p.first,'phone',[{k:'wait',pose:'phone',min:4,max:4,onEnd:(s)=>{if(chance(.55+r.f/120)){G.timers.push({at:Math.floor(G.time)+ri(30,60),type:'visit',id:p.id});toast(`${p.first} is on the way over`,'home');}else toast(`${p.first} is busy right now`,'phone');}}]));this.closeModal();}
-   const x=b.dataset.x;if(x==='pizza'){pay(30);G.timers.push({at:Math.floor(G.time)+40,type:'pizza'});toast('Pizza ordered. It will arrive in about 40 minutes.','food');this.closeModal();}
+   const x=b.dataset.x;if(x==='paper'){this.closeModal();setTimeout(()=>this.gazette(),80);return;}if(x==='pizza'){pay(30);G.timers.push({at:Math.floor(G.time)+40,type:'pizza'});toast('Pizza ordered. It will arrive in about 40 minutes.','food');this.closeModal();}
    if(x==='party'){pay(80);G.timers.push({at:Math.floor(G.time)+60,type:'party',host:s.id});toast('Party planned! Guests arrive in an hour.','star');this.closeModal();}
    if(x==='sell'){const v=sellGoods(1);toast(`Sold everything for ${money(v)}`,'gardening');this.closeModal();}
    if(x==='job'){this.closeModal();this.careers(s);}if(x==='bills'){payBills();this.closeModal();}};},
@@ -281,10 +289,11 @@ const UI={dirty:true,tab:'mood',open:false,t:0,toasts:[],mq:[],casSt:null,
 };
 
 // ---------- Create a Sim ----------
-function randomLook(body){body=body||(chance(.5)?'f':'m');const f=body==='f';
- return{body,skin:ri(0,5),hair:pick(f?['long','bob','ponytail','bun','curly','short']:['short','curly','spiky','buzz','bald','short']),hairC:pick(HAIR_COLS.slice(0,7)),top:pick(TOP_COLS),topS:pick(['tee','long']),bot:pick(BOT_COLS),botS:pick(f?['pants','shorts','skirt','skirt']:['pants','pants','shorts']),shoes:pick(SHOE_COLS),beard:!f&&chance(.3)?1:0};}
+// r: an optional seeded random function (townsfolk look the same every time their town is rebuilt)
+function randomLook(body,r){r=r||rnd;const pick=a=>a[Math.floor(r()*a.length)];body=body||(r()<.5?'f':'m');const f=body==='f';
+ return{body,skin:Math.floor(r()*6),hair:pick(f?['long','bob','ponytail','bun','curly','short']:['short','curly','spiky','buzz','bald','short']),hairC:pick(HAIR_COLS.slice(0,7).concat(r()<.15?['#9a9aa5']:[])),top:pick(TOP_COLS),topS:pick(['tee','long']),bot:pick(BOT_COLS),botS:pick(f?['pants','shorts','skirt','skirt']:['pants','pants','shorts']),shoes:pick(SHOE_COLS),beard:!f&&r()<.3?1:0};}
 function randomPerson(last,body){const app=randomLook(body);return{first:pick(app.body==='f'?FIRSTS_F:FIRSTS_M),last,app,traits:[],autoName:1};}
-function randomTraits(){const L=[];const keys=Object.keys(TRAITS);while(L.length<3){const k=pick(keys);if(L.includes(k)||L.some(t=>TRAITS[t].opp===k||TRAITS[k].opp===t))continue;L.push(k);}return L;}
+function randomTraits(r){r=r||rnd;const L=[];const keys=Object.keys(TRAITS);while(L.length<3){const k=keys[Math.floor(r()*keys.length)];if(L.includes(k)||L.some(t=>TRAITS[t].opp===k||TRAITS[k].opp===t))continue;L.push(k);}return L;}
 function previewSprite(app,dir,pose,f){const tmp={id:'cas',app,appKey:'cas'+JSON.stringify(app),_cols:null};return simSprite(tmp,dir,pose||'idle',f||0,'happy');}
 UI.cas=function(mode,sim,opt){const st={mode,sim,cur:0,dir:'down',members:[],back:opt&&opt.back};
  if(mode==='edit'){ensurePersona(sim);st.members=[{first:sim.first,last:sim.last,app:Object.assign({},sim.app),traits:sim.traits.slice(),likes:JSON.parse(JSON.stringify(sim.likes))}];}

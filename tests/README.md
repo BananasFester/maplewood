@@ -39,6 +39,7 @@ Most checks are printed values rather than asserts, so skim the output for anyth
 | `touch_longpress.py` | Press-and-hold tooltips and tap menus |
 | `pinch_zoom.py` | Pinch zoom on the lot |
 | `second_story.py` | Building upstairs and its rules, stairs, walking up and down, a bed upstairs, the floor buttons, saves |
+| `town_life.py` | Townsfolk in every house (same every game), walkers and who gets saved, a week of town news and the Gazette, a house card and knocking, a trip to the lake (fishing from the dock end and the side, townies), saving while out, the park, going home, loading a trip save, the quick trip |
 | `life_story.py` | Personalities and dreams, the story tab, getting to know a neighbor, a wedding and its photo, a dream coming true, a Golden Carp, old saves, moving with keepsakes, personality in create-a-sim |
 | `turning_and_outside.py` | Turning furniture, no using things through walls, the shower blur, walls up and the Outside tool, lights at night, Male / Female |
 | `start_menu.py` | The start menu: first visit, continuing a save, the new game step, Main menu, three traits each |

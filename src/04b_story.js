@@ -13,7 +13,7 @@ const PASSIONS={
  art:{l:'painting',acts:['paint'],trait:['artistic'],out:['museum']},
  exercise:{l:'working out',acts:['run','lift','watchWorkout'],trait:['athletic'],out:['gym']},
  gardening:{l:'gardening',acts:['plant','water','harvest'],trait:['green'],out:['market']},
- outdoors:{l:'the outdoors',acts:['stargaze'],trait:[],out:['lake','park']},
+ outdoors:{l:'the outdoors',acts:['stargaze','fish'],trait:[],out:['lake','park']},
  chores:{l:'tidying up',acts:['cleanAll','clean'],trait:['neat']},
  computers:{l:'computers',acts:['browse','chatOnline','freelance','study'],trait:['workaholic']},
 };
@@ -59,7 +59,7 @@ const DREAMS={
  athlete:{l:'Picture of Health',w:'being the picture of health',ic:'fitness',trait:['athletic'],d:'Strong body, sunny mood.',steps:[
   ['Reach Fitness level 3',s=>s.level('fitness')>=3],['Have 10 good workouts',s=>nst(s,'workout')>=10,s=>[nst(s,'workout'),10]],
   ['Reach Fitness level 7',s=>s.level('fitness')>=7],['Reach Fitness level 10',s=>s.level('fitness')>=10]]},
- renaissance:{l:'Jack of All Trades',w:'being good at everything',ic:'star',trait:['genius','bookworm'],d:'Why pick one thing when there are seven?',steps:[
+ renaissance:{l:'Jack of All Trades',w:'being good at everything',ic:'star',trait:['genius','bookworm'],d:'Why pick one thing when there are eight?',steps:[
   ['Three skills at level 3',s=>skillsAt(s,3)>=3,s=>[skillsAt(s,3),3]],['Five skills at level 3',s=>skillsAt(s,3)>=5,s=>[skillsAt(s,3),5]],
   ['Three skills at level 6',s=>skillsAt(s,6)>=3,s=>[skillsAt(s,6),3]],['Master a skill',s=>skillsAt(s,10)>=1]]},
 };
@@ -114,10 +114,10 @@ function relMoments(a,b,before){const r=relPeek(a,b);if(!r)return;const f=r.f,up
   if(down(-40))remember(x,`Fell out with ${y.name}`,'frown','enemy:'+y.id);}}
 
 // ---------- dreams ----------
-function dreamCheck(s){if(!s||s.role!=='household')return;ensurePersona(s);const dr=s.dream,D=DREAMS[dr.id];if(!D||dr.done)return;let moved=false;
+function dreamCheck(s){if(!s||s.role!=='household')return;ensurePersona(s);const dr=s.dream,D=DREAMS[dr.id];if(!D||dr.done)return;if(G.trip&&dr.id==='dreamhome')return;let moved=false;
  while(dr.step<D.steps.length&&D.steps[dr.step][1](s)){const txt=D.steps[dr.step][0];dr.step++;moved=true;
   if(dr.step>=D.steps.length){dr.done=G.time||1;s.lhp+=5000;addMood(s,'dreamDone');remember(s,`Lived the dream: ${D.l}`,'trophy');
-   keepsake('trophy_dream',`${s.name}, ${D.l}. ${storyDate(G.time)}.`,true);
+   keepsake('trophy_dream',`${s.name}, ${D.l}. ${storyDate(G.time)}.`,true);townNews(`${s.name}'s lifelong dream came true: ${D.l}.`,'trophy',1);
    UI.queueModal(()=>UI.dreamDone(s,D));}
   else{const pts=500*dr.step;s.lhp+=pts;addMood(s,'dreamStep');remember(s,`${D.l}: ${txt}`,D.ic);
    toast(`${s.first} is a step closer to their dream: ${txt} (+${pts.toLocaleString()} happiness)`,'star');}}

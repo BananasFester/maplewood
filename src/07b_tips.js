@@ -28,7 +28,8 @@ const SKILL_INFO={cooking:'Better cooks make tastier meals and unlock new recipe
  charisma:'Train by practicing speeches in the mirror and chatting with people. Helps the Business career.',
  painting:'Paint at the easel. Higher skill makes paintings worth more, and they can be hung or sold. Helps the Arts career.',
  guitar:'Play the guitar for fun. At level 3 they can busk for tips, and better players earn more. Helps the Music career.',
- gardening:'Plant seeds in garden plots, water them and harvest. Higher skill means bigger harvests. Gardening guides help.'};
+ gardening:'Plant seeds in garden plots, water them and harvest. Higher skill means bigger harvests. Gardening guides help.',
+ fishing:'Fish off the dock at the lake. Skilled anglers get bites sooner and land rarer fish.'};
 const OBJ_DESC={bed_single:'A snug single bed. Sleep here to restore Energy.',bed_double:'A roomy bed for two. Restores Energy faster than a twin.',bed_lux:'The comfiest bed in town. Fastest Energy and the sweetest dreams.',
  chair_dining:'A simple chair. Pull it up to a table for meals.',chair_arm:'A soft armchair for sitting and dozing.',sofa:'A cozy two-seater for lounging, chatting and dozing.',sofa_lux:'A plush three-seater. Very comfortable and very stylish.',
  table_dining:'Meals are served here. Sit at it to eat together.',table_end:'A small side table. Holds lamps and plates.',counter:'Kitchen workspace. Food is prepped here.',sink_k:'Wash the dirty dishes here to keep the kitchen tidy.',
@@ -43,6 +44,7 @@ const OBJ_DESC={bed_single:'A snug single bed. Sleep here to restore Energy.',be
  art_wall:'Decoration for the walls.',clock_wall:'Decoration for the walls.',plot:'Plant seeds, water them, then harvest vegetables to cook with or sell.',tree:'Shade and seasonal color.',bush:'Garden decoration.',
  flowers:'Garden decoration.',bench:'A place to sit outside.',grill:'Cook burgers and more outdoors.',mailbox:'Bills arrive here each Monday. Pay within 3 days to avoid a late fee.',
  streetlamp:'Lights the street at night.',stairs:'Leads up to the second floor. People step on at the bottom and come out at the top upstairs.',painting:'A painting made in this house.',
+ fish_spot:'Fish bite here. Skilled anglers catch rarer fish, and the Friday derby doubles the bites.',fountain:'Toss in a coin and make a wish. Costs $1, and it always feels nice.',snack_cart:'Hot dogs, pretzels and lemonade for $6. Good when hunger sneaks up outdoors.',
  photo_wedding:'A keepsake from a wedding day. Keepsakes are never sold. Put one away and it goes back to the inventory.',fish_mount:'A Golden Carp, mounted to remember the day it was caught.',trophy_dream:'Given when a lifelong dream comes true.'};
 const HUD_TIPS={clock:['sun','Clock and calendar','Each season lasts 7 days. Weather changes from day to day.'],
  'speed:0':['meh','Pause','Stops the clock. You can still give orders while paused.'],'speed:1':['walk','Normal speed','Time runs at the normal pace.'],
@@ -57,6 +59,8 @@ const HUD_TIPS={clock:['sun','Clock and calendar','Each season lasts 7 days. Wea
  'tool:wall':['wall','Walls','Drag along tile edges to build walls.'],'tool:door':['door','Door','Tap a straight wall to add a door.'],'tool:window':['window','Window','Tap a straight wall to add a window. Lets in daylight.'],
  'lv:1':['stairs','Upstairs','Look at the second floor. In Build mode, build rooms up here on top of the house, then add stairs from Buy mode to reach them.'],
  'lv:0':['home','Ground floor','Look at the ground floor again.'],
+ tripgo:['walk','Go there','Travel there with the family and play there yourself. Pick who goes, and the rest stay home.'],
+ trip:['home','Go home','Everyone here heads home. The house is just as you left it.'],
  'tool:stairs':['stairs','Stairs','Stairs lead to the second floor. Build a room upstairs first, then place the stairs below it.'],
  'zoom:walls':['home','Walls','Tap to switch views: walls down, cutaway (walls up, but not in front of rooms), or walls up with the roof on.'],
  'tool:ext':['tree','Outside','Choose the siding, roof, shutters and front door color for your home. The walls go up while you pick.'],
@@ -68,7 +72,7 @@ const spanLeft=m=>m>=60?Math.round(m/60)+' hr':Math.max(1,Math.ceil(m))+' min';
 function objStats(d){const o=[];if(d.energy)o.push('Energy '+'★'.repeat(Math.max(1,d.energy-9)));if(d.comfort)o.push('Comfort '+'★'.repeat(d.comfort));if(d.fun)o.push('Fun '+'★'.repeat(Math.round(d.fun/11)));if(d.decor)o.push('Decor +'+d.decor);return o;}
 function personTip(p){const ml=moodLevel(moodScore(p)),s=selSim();let st=ml.l;if(p.away)st=p.away.kind==='work'?'At work':'Away';else if(p.act&&p.act.id!=='wander')st+=' · '+p.act.label;
  const r=s&&s!==p?relPeek(s,p):null;const job=p.job?CAREERS[p.job.career].lv[p.job.level][0]:'';
- return{i:'people',t:p.name,s:st,b:(p.role==='household'?'Lives here.':p.visit?'Visiting.':'A neighbor.')+(r&&r.met?` ${s.first}: ${relLabel(r)}.`:r?` ${s.first} has not met them yet.`:''),u:p.traits.map(t=>TRAITS[t].l),x:[job?'Works as '+job+'.':'',factsLine(p)].filter(Boolean).join(' ')};}
+ return{i:'people',t:p.name,s:st,b:(p.role==='household'?'Lives here.':p.visit?'Visiting.':'A neighbor.')+(r&&r.met?` ${s.first}: ${relLabel(r)}.`:r?` ${s.first} has not met them yet.`:''),u:p.traits.map(t=>TRAITS[t].l),x:[p.role==='household'?(job?'Works as '+job+'.':''):lifeLine(p),factsLine(p)].filter(Boolean).join(' ')};}
 // what the household knows about someone, for tooltips
 function factsLine(p){if(!p.likes)return'';if(p.role==='household')return bioOf(p);const f=knownFacts(p);return f.length?f.map(x=>factText(p,x)).join('. ')+'.':'Chat with them to learn what they love.';}
 function tipData(key){const ix=key.indexOf(':'),k=ix<0?key:key.slice(0,ix),a=ix<0?'':key.slice(ix+1),s=selSim();
@@ -107,8 +111,10 @@ function worldTip(wx,wy){const s=hitSim(wx,wy);if(s)return personTip(s);
   return{i:'sofa',t:d.n,s:st,b:OBJ_DESC[o.type]||'',u:(d.acts||[]).map(x=>ACTS[x]&&ACTS[x].l).filter(Boolean).map(l=>l.replace('...','')),x:objStats(d).join(' · ')};}
  const tx=Math.floor(wx/T),ty=Math.floor(wy/T);if(!inMap(tx,ty))return null;
  if(!lvOf(ty)&&ty>=SIDEY)return{i:'walk',t:ty>SIDEY?(homeLot()?homeLot().street:'Maple Lane'):'Sidewalk',b:'Neighbors stroll by here. Tap one to say hello. The carpool and pizza stop at the curb.'};
+ if(G.trip&&!lvOf(ty)){const f=W.floor[I(tx,ty)];if(f==='water')return{i:'fish',t:tripName(),b:'Too deep to wade in. Tap a fishing spot by the dock to cast a line.'};if(f==='dock')return{i:'fish',t:'Dock',b:'Tap to walk here. Fishing spots line the edges.'};}
  if(isInt(tx,ty))return{i:'home',t:'Floor',b:'Tap to walk here. Build mode changes floors, walls and wallpaper.'};
  if(lvOf(ty))return null;
+ if(G.trip)return{i:'leaf',t:tripName(),b:'Tap to walk here. Townspeople come and go all day, so say hello.'};
  return{i:'leaf',t:'Yard',b:'Tap to walk here. Buy mode has garden plots, trees, flowers and a grill.'};}
 const TIP={el:null,tgt:null,mode:null,timer:0,hideT:0,hovT:0,hov:null,press:null,suppress:0,
  init(){const el=document.createElement('div');el.id='tip';el.className='card hidden';el.setAttribute('role','tooltip');$('#ui').appendChild(el);this.el=el;

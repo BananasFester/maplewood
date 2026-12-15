@@ -15,14 +15,16 @@ function planPreview(P,s){s=s||6;const[c,g]=mkc(MW*s,MH*s);
  return c;}
 
 // ---------- outings: trips to places in town (reuse the off-lot system) ----------
-function outingSpec(dest){if(dest&&dest.startsWith('nb:'))return{l:'Visit',dur:120,fx:{social:30,fun:10,hunger:4},visit:+dest.slice(3),mood:'visited',wish:'visit'};const k=POI_KINDS[dest];return k&&k.out||null;}
-function destName(dest){if(!dest)return'town';if(dest.startsWith('nb:')){const n=NEIGHBORS[+dest.slice(3)];return n?`the ${n.last} home`:'a friend\'s home';}const p=TOWN&&TOWN.pois.find(p=>p.id===dest);return p?p.name:'town';}
+function outingSpec(dest){if(dest&&dest.startsWith('nb:'))return{l:'Visit',dur:120,fx:{social:30,fun:10,hunger:4},visit:+dest.slice(3),mood:'visited',wish:'visit'};
+ if(dest&&dest.startsWith('lot:'))return{l:'Visit',dur:120,fx:{social:30,fun:10,hunger:4},visitLot:dest.slice(4),mood:'visited',wish:'visit'};const k=POI_KINDS[dest];return k&&k.out||null;}
+function destName(dest){if(!dest)return'town';if(dest.startsWith('lot:')){const L=lotResidents(townLot(dest.slice(4)));return L.length?familyName(L).replace(/^The/,'the').replace(/^Home of/,'the home of'):'a neighbor\'s home';}if(dest.startsWith('nb:')){const n=NEIGHBORS[+dest.slice(3)];return n?`the ${n.last} home`:'a friend\'s home';}const p=TOWN&&TOWN.pois.find(p=>p.id===dest);return p?p.name:'town';}
 function neighborSim(i){const n=NEIGHBORS[i];return n?G.people.find(p=>p.role==='neighbor'&&p.first===n.first&&p.last===n.last):null;}
 function outingBlock(s,dest){const O=outingSpec(dest);if(!O)return'Nothing to do here yet';if(!s)return'Select someone first';if(s.role!=='household')return'Select someone in your household';
  if(s.away)return s.away.kind==='work'?`${s.first} is at work`:`${s.first} is out`;if(!s.onLot)return`${s.first} is not home`;if(s.act&&s.act.sleeping)return`${s.first} is asleep`;
  const h=hourOf(G.time);if(h<6||h>=22)return'Everything is closed for the night';if(O.cost&&G.money<O.cost)return`Costs ${money(O.cost)}`;
  if(O.needEvent){const e=eventNow(dest);if(!e){const ev=TOWN_EVENTS.find(x=>x.id===O.needEvent);return`Open ${DAYS[ev.day]}s, ${hr12(ev.from)} to ${hr12(ev.to)}`;}}
  if(s.job){const sh=shiftOf(s),wd=wday(G.time);if(CAREERS[s.job.career].days.includes(wd)&&h<sh.start&&h+O.dur/60>sh.start-.6)return`${s.first} has work at ${hr12(sh.start)}`;}
+ if(O.visitLot){const L=lotResidents(townLot(O.visitLot));if(!L.length)return'Nobody lives here';if(L.every(c=>c.sim&&(c.sim.onLot||c.sim.away)))return'Nobody is home right now';if(h<8)return'Too early to drop by';if(h>=21)return'Too late to drop by';}
  if(O.visit!=null){const n=neighborSim(O.visit);if(!n)return'Nobody is home';if(n.onLot)return`${n.first} is visiting you right now`;if(h<8||h>=21)return'Too late to drop by';}
  return null;}
 function goOut(s,dest){const O=outingSpec(dest),why=outingBlock(s,dest);if(why){toast(why,'frown');return false;}
@@ -33,13 +35,14 @@ function outingTick(s,dm){const a=s.away,O=outingSpec(a.dest);decayNeeds(s,dm);i
  if(O.xp)for(const sk in O.xp)gainXP(s,sk,O.xp[sk]*k);if(ev&&ev.bonus.xp)for(const sk in ev.bonus.xp)gainXP(s,sk,ev.bonus.xp[sk]*k);
  if(G.time>=a.until)finishOuting(s);}
 function finishOuting(s){const dest=s.away.dest,O=outingSpec(dest)||{},ev=eventNow(dest),notes=[];returnToLot(s,pick([CURB.x,1,MW-2]),SIDEY);
- if(O.fish){const n=Math.max(1,Math.round((1+Math.random()*2.2)*(ev&&ev.bonus.fishX||1))),got=[];let rare=false;
-  for(let i=0;i<n;i++){const tot=Object.values(FISH).reduce((a,f)=>a+f.w,0);let r=Math.random()*tot,key='sunfish';for(const[k2,f]of Object.entries(FISH)){r-=f.w;if(r<=0){key=k2;break;}}G.fish[key]=(G.fish[key]||0)+1;got.push(FISH[key].l);if(key==='carp')rare=true;
-   bump(s,'fishCaught');s.stats.fishKinds=s.stats.fishKinds||{};s.stats.fishKinds[key]=1;if(key!=='carp')remember(s,`Caught a first ${FISH[key].l.toLowerCase()}`,'fish','fish:'+key);}
-  notes.push(`caught ${n} fish (${[...new Set(got)].join(', ')})`);if(rare){addMood(s,'bigCatch');sfx('promo');bump(s,'carp');remember(s,`Landed a Golden Carp at ${destName(dest)}`,'fish');keepsake('fish_mount',`Caught by ${s.first} at ${destName(dest)}. ${storyDate(G.time)}.`);}}
- if(O.meet){const m=(O.meet||0)+(ev&&ev.bonus.meet||0),pool=G.people.filter(p=>p.role==='neighbor'&&!p.onLot).sort(()=>Math.random()-.5).slice(0,m);
+ if(O.fish){const n=Math.max(1,Math.round((1+Math.random()*2.2)*(ev&&ev.bonus.fishX||1))),got=[];
+  for(let i=0;i<n;i++)got.push(FISH[catchFish(s,destName(dest))].l);
+  notes.push(`caught ${n} fish (${[...new Set(got)].join(', ')})`);}
+ if(O.meet){const m=(O.meet||0)+(ev&&ev.bonus.meet||0),pool=G.people.filter(p=>p.role==='neighbor'&&!p.onLot&&!p.away&&metByHousehold(p)).sort(()=>Math.random()-.5).slice(0,Math.ceil(m/2)).concat(strangers(m));
   for(const p of pool){const r=rel(s,p),was=r.met,bf=r.f;r.met=true;r.f=clamp(r.f+ri(8,14),-100,100);r.last=G.time;relMoments(s,p,bf);if(!was){wishEvent(s,'meet');notes.push(`met ${p.first} ${p.last}`);remember(s,`Met ${p.name} at ${destName(dest)}`,'people','met:'+p.id);}else notes.push(`caught up with ${p.first}`);}}
  if(O.visit!=null){const p=neighborSim(O.visit);if(p){const r=rel(s,p),was=r.met,bf=r.f;r.met=true;r.f=clamp(r.f+ri(10,16),-100,100);r.last=G.time;relMoments(s,p,bf);if(!was)remember(s,`Met ${p.name}`,'people','met:'+p.id);p.needs&&(p.needs.social=100);notes.push(was?`had a lovely time with ${p.first}`:`met ${p.first} ${p.last}`);if(!was)wishEvent(s,'meet');}}
+ if(O.visitLot){for(const c of lotResidents(townLot(O.visitLot))){const p=c.sim||folkSim(c.rec);if(p.onLot||p.away)continue;const r=rel(s,p),was=r.met,bf=r.f;r.met=true;r.f=clamp(r.f+ri(10,16),-100,100);r.last=G.time;relMoments(s,p,bf);
+   if(!was){wishEvent(s,'meet');remember(s,`Met ${p.name} at home on ${(townLot(O.visitLot)||{}).street}`,'people','met:'+p.id);notes.push(`met ${p.first} ${p.last}`);}else notes.push(`had a lovely time with ${p.first}`);}}
  if(O.sell){const val=sellGoods(O.sell);if(val)notes.push(`sold goods for ${money(val)}`);else notes.push('browsed the stalls');addMood(s,'marketDay');}
  if(O.mood&&!O.sell)addMood(s,O.mood);if(ev&&ev.bonus.mood)addMood(s,ev.bonus.mood);
  {const pa=passionAt(s,dest);if(pa>0){addMood(s,'lovesIt');notes.push(`loved every minute`);}else if(pa<0)addMood(s,'hatesIt');}
@@ -64,10 +67,11 @@ function moveHousehold(l,furn){const old=homeLot(),gain=homeValue();G.money+=gai
  G.objects=[];G.items=[];G.cars=[];G.party=null;G.timers=G.timers.filter(t=>t.type!=='visit'&&t.type!=='pizza'&&t.type!=='party'&&t.type!=='partyEnd');
  loadTownLot(l,furn);refreshWorld();G.home=l.id;G.fresh=lotNeedsSetup(l,furn);G.lot=G.fresh?(l.kind==='empty'?'empty':'shell'):'cottage';applyTownOverrides();
  for(const p of household())remember(p,`Moved to ${lotName(l)}`,'home');
+ if(old){TOWN.folkAll=null;const fam=lotResidents(old);if(fam.length)townNews(`${familyTitle(fam)} moved into ${lotName(old)}. Welcome to the neighborhood!`,'home');}
  let i=0;for(const p of household())if(p.onLot&&!p.away){const[x,y]=nearestFree(12+(i%3)*2,16+((i/3)|0));p.place(x,y);i++;}
  roomDecorAll();W.groundDirty=true;UI.dirty=true;centerHome();autosave(true);}
 // lots the player bought and sold are lived in by new families afterwards
-function applyTownOverrides(){if(!TOWN||!G.town)return;for(const id of G.town.sold||[]){const l=townLot(id);if(l&&id!==G.home&&l.kind!=='private'){l.kind='private';if(l.tpl==null)l.tpl=(l.seed>>>5)%HOUSE_TPL.length;l.furn=true;delete TOWN.plans[id+':f'];delete TOWN.plans[id+':u'];}}}
+function applyTownOverrides(){if(!TOWN||!G.town)return;TOWN.folkAll=null;for(const id of G.town.sold||[]){const l=townLot(id);if(l&&id!==G.home&&l.kind!=='private'){l.kind='private';if(l.tpl==null)l.tpl=(l.seed>>>5)%HOUSE_TPL.length;l.furn=true;delete TOWN.plans[id+':f'];delete TOWN.plans[id+':u'];}}}
 
 const TV={on:false,mode:'browse',cv:null,g:null,W:0,H:0,dpr:1,cam:{x:0,y:0,z:1},anim:null,dirty:true,sel:null,ptrs:new Map(),pinch:null,down:null,defs:null,prev:'live',seed:0,t:0,
  init(){const c=document.createElement('canvas');c.id='town';c.className='hidden';c.setAttribute('aria-label','Town map');document.body.insertBefore(c,$('#ui'));this.cv=c;this.g=c.getContext('2d');
@@ -151,14 +155,18 @@ const TV={on:false,mode:'browse',cv:null,g:null,W:0,H:0,dpr:1,cam:{x:0,y:0,z:1},
    else if(k==='neighbor'){const n=NEIGHBORS[l.owner],p=neighborSim(l.owner),r=s&&p?relPeek(s,p):null,dest='nb:'+l.owner,why=this.mode==='browse'?outingBlock(s,dest):'Move in first';
     h=`<div class="tt"><b>The ${esc(n.last)} home</b><span class="small">${esc(lotName(l))}</span></div><div class="lotrow">${p?`<img class="ico pp" src="${pcanvas(p).toDataURL()}" width="44" height="44" alt="">`:''}<div class="grow"><span class="lbl">${esc(n.first)} ${esc(n.last)}</span><div class="small">${r&&r.met?esc(relLabel(r)):'Not met yet'}${p&&p.traits?' · '+p.traits.map(t=>TRAITS[t].l).join(', '):''}</div></div></div>
      ${why&&this.mode==='browse'?`<p class="small tp">${esc(why)}</p>`:s&&this.mode==='browse'?`<p class="small tp">${esc(s.first)} will drop by for about 2 hours.</p>`:''}<div class="actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="go" data-d="${dest}" ${why?'disabled':''}>Visit ${esc(n.first)}</button></div>`;}
-   else h=`<div class="tt"><b>A neighbor's home</b><span class="small">${esc(lotName(l))}</span></div><p class="small tp">Another family lives here. Not for sale.</p><div class="actions"><button class="btn" data-x="close">Close</button></div>`;}
+   else{const L=lotResidents(l),dest='lot:'+l.id,why=this.mode==='browse'?outingBlock(s,dest):'Move in first';
+    h=`<div class="tt"><b>${esc(L.length?familyName(L):'A quiet house')}</b><span class="small">${esc(lotName(l))}</span></div>${L.map(c=>{const p=c.sim,r=s&&p?relPeek(s,p):null,known=r&&r.met,face={id:c.id,app:c.rec?c.rec.app:p.app,appKey:c.id+'|f',_cols:null};
+      return`<div class="lotrow"><img class="ico pp" src="${pcanvas(p||face).toDataURL()}" width="40" height="40" alt=""><div class="grow"><span class="lbl">${esc(c.name)}</span><div class="small">${known?esc(relLabel(r))+' · ':''}${esc(lifeLine(p||{id:c.id})||'Between jobs')}</div></div></div>`;}).join('')||'<p class="small tp">Nobody lives here right now.</p>'}
+     ${L.length&&this.mode==='browse'?`<p class="small tp">${why?esc(why):`${esc(s.first)} will drop by for about 2 hours.`}</p>`:''}<div class="actions"><button class="btn" data-x="close">Close</button>${L.length?`<button class="btn primary" data-x="go" data-d="${dest}" ${why?'disabled':''}>Knock on the door</button>`:''}</div>`;}}
   else if(o.t==='poi'){const p=o.p,K=POI_KINDS[p.kind],O=K.out,evs=TOWN_EVENTS.filter(e=>e.poi===p.kind),now=eventNow(p.kind),why=O&&this.mode==='browse'?outingBlock(s,p.id):null,who=s?s.first:'';
    h=`<div class="tt">${ico(K.icon,22)}<b>${esc(p.name)}</b>${!O&&p.kind!=='townhall'?'<span class="chip">Coming soon</span>':''}</div><p class="small tp">${esc(K.d)}${!O&&p.kind!=='townhall'?' Visits open up in a future update.':''}</p>
     ${evs.map(e=>`<div class="evrow ${now===e?'on':''}">${ico('star',18)}<span><b>${esc(e.l)}</b> · ${DAYS[e.day]} ${hr12(e.from)} to ${hr12(e.to)}${now===e?' · happening now':''}<br><span class="small">${esc(e.d)}</span></span></div>`).join('')}
     ${p.kind==='townhall'?`<div class="evrow">${ico('star',18)}<span>${nextEvents(4).map(x=>`${x.today?'Today':DAYS[wday(x.day*1440)]}: ${esc(x.e.l)}`).join('<br>')}</span></div>`:''}
     ${p.kind==='market'&&goodsCount()?`<p class="small tp">You have ${goodsCount()} items to sell, worth about ${money(goodsValue(O.sell))} here.</p>`:''}
     ${O?`<p class="small tp">${this.mode==='pick'?'Move in first to visit.':why?esc(why):`${esc(who)} will go for about ${hrsTxt(O.dur)}${O.cost?` and it costs ${money(O.cost)}`:''}.`}</p>`:''}
-    <div class="actions"><button class="btn" data-x="close">Close</button>${O?`<button class="btn primary" data-x="go" data-d="${p.id}" ${why||this.mode==='pick'?'disabled':''}>${esc(O.l)}</button>`:''}</div>`;}
+    ${canTrip(p)&&this.mode!=='pick'?`<p class="small tp">${G.trip&&G.trip.poi===p.id?'You are here now.':'Go there to play yourself, or send them on a quick trip.'}</p>`:''}
+    <div class="actions"><button class="btn" data-x="close">Close</button>${O?`<button class="btn ${canTrip(p)?'':'primary'}" data-x="go" data-d="${p.id}" ${why||this.mode==='pick'?'disabled':''}>${esc(O.l)}</button>`:''}${canTrip(p)?`<button class="btn primary" data-x="trip" data-d="${p.id}" data-tip="tripgo" ${this.mode==='pick'||G.trip&&G.trip.poi===p.id?'disabled':''}>Go there</button>`:''}</div>`;}
   el.innerHTML=h;el.classList.remove('hidden');
   const pv=$('#tprev');if(pv&&o&&o.t==='lot'){const l=o.l,P=lotPlanFor(l,hasFurnChoice(l)?this.furn!==false:undefined),src=planPreview(P,10),g2=pv.getContext('2d');
    // zoom the little preview in on the house so the furniture (or the lack of it) is easy to see
@@ -172,8 +180,9 @@ const TV={on:false,mode:'browse',cv:null,g:null,W:0,H:0,dpr:1,cam:{x:0,y:0,z:1},
    if(b.dataset.furn){this.furn=b.dataset.furn==='1';this.panel();return;}
    if(x==='close')this.select(null);if(x==='reroll')this.reroll();if(x==='home')this.close();
    if(x==='go'){const s2=selSim();if(goOut(s2,b.dataset.d))this.close();}
+   if(x==='trip'){const p=TOWN.pois.find(q=>String(q.id)===b.dataset.d);if(p)tripPicker(p);}
    if(x==='buy')this.buy(this.sel.l);};},
- buy(l){const st=hasFurnChoice(l),furn=st?this.furn!==false:undefined,price=lotPrice(l,furn);
+ buy(l){if(G.trip&&this.mode!=='pick'){toast('Head home before moving house.','home');return;}const st=hasFurnChoice(l),furn=st?this.furn!==false:undefined,price=lotPrice(l,furn);
   if(this.mode==='pick'){const defs=this.defs;G.town={seed:this.seed};this.pickSeed=null;this.hideTown();startHousehold(defs,START_FUNDS-price,8*60,{married:false,townLot:l.id,furn});
    G.mode='town';UI.setMode(G.fresh?setupMode():'live');UI.casSt=null;$('#cas').classList.add('hidden');UI.hideWelcome();centerHome();sfx('promo');toast(`The ${defs[0].last} household bought ${lotName(l)}`,'home');
    TUT.start(G.fresh?(G.tut&&G.tut.done&&G.tut.done.fresh?'movein':'fresh'):'settled',true);autosave(true);return;}
@@ -266,6 +275,9 @@ const TV={on:false,mode:'browse',cv:null,g:null,W:0,H:0,dpr:1,cam:{x:0,y:0,z:1},
    g.fillStyle=emp?'#fffaf1':'#e8662e';g.strokeStyle='#33232e';g.lineWidth=1.5*d;rr(g,sx-w/2,sy-h/2,w,h,6*d);g.fill();g.stroke();g.fillStyle=emp?'#33232e':'#fff';g.fillText(tag,sx,sy+.5*d);}
   // 4. neighbors' family names, then street names
   if(zc>1.25)for(const l of T2.lots)if(this.lotKind(l)==='neighbor'&&vis(l.x,l.y,l.w,l.h)){const[sx,sy]=this.w2s(l.x+LW/2,l.y+LH/2);txt(family(NEIGHBORS[l.owner].last),sx,sy,11);}
+  // families the household knows
+  if(zc>1.25){const now=performance.now();if(!this._kl||now-this._klT>3000){this._klT=now;this._kl=new Map();for(const l of T2.lots){if(l.kind!=='private')continue;const L=lotResidents(l);if(L.some(c=>c.sim&&metByHousehold(c.sim))){const ln=[...new Set(L.map(c=>c.last))];this._kl.set(l.id,ln.length===1?family(ln[0]):L.map(c=>c.first).join(' & '));}}}
+   for(const l of T2.lots){const t=this._kl.get(l.id);if(t&&vis(l.x,l.y,l.w,l.h)){const[sx,sy]=this.w2s(l.x+LW/2,l.y+LH/2);txt(t,sx,sy,11);}}}
   if(zc>2.1)for(const r of T2.roads){if(!r.hz||!vis(r.x,r.y,r.w,r.h)||r.w<60)continue;const[sx,sy]=this.w2s(r.x+r.w/2,r.y+2);g.font=font(11);const w=g.measureText(r.name).width+6*d;if(!fits(sx-w/2,sy-7*d,w,14*d))continue;g.fillStyle='rgba(255,255,255,.82)';g.fillText(r.name,sx,sy);}},
  badge(g,x,y,icon,col,small){const d=this.dpr,r=(small?11:15)*d;g.fillStyle='rgba(30,20,25,.28)';g.beginPath();g.arc(x+1.5*d,y+2*d,r,0,7);g.fill();g.fillStyle='#fffaf1';g.beginPath();g.arc(x,y,r,0,7);g.fill();
   g.lineWidth=2.5*d;g.strokeStyle=col||'#33232e';g.stroke();const ic=smoothSpr(iconCanvas(icon),4),s=(small?13:18)*d;g.imageSmoothingEnabled=true;g.drawImage(ic,x-s/2,y-s/2,s,s);}

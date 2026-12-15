@@ -90,7 +90,7 @@ function indexObjects(){
   if(o.def.stairs)for(const[sx,sy]of stairInfo(o).steps)if(inMap(sx,sy+UP))W.objAt[I(sx,sy+UP)]=o;}
  rebuildBlock();buildPortals();
 }
-function rebuildBlock(){for(let i=0;i<N_ALL;i++){const t=W.wt[i];W.block[i]=(t===1||t===3||W.objAt[i]||FLOORS[W.floor[i]].air)?1:0;}}
+function rebuildBlock(){for(let i=0;i<N_ALL;i++){const t=W.wt[i];W.block[i]=(t===1||t===3||W.objAt[i]||FLOORS[W.floor[i]].air||FLOORS[W.floor[i]].wet)?1:0;}}
 // ---------- stairs ----------
 // The bottom step is on the side the stairs face (o.rot, like furniture). People step on from the tile in front of it
 // (foot, ground floor) and step off past the top step (head, upstairs). steps runs from the bottom step to the top one.

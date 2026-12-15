@@ -7,9 +7,9 @@ const TOWN_NAMES=['Willowbrook','Cedar Hollow','Juniper Falls','Hazelton','Briar
 // places around town; 'out' describes a trip a person can take there
 const POI_KINDS={
  lake:{icon:'fish',col:'#3f8fd0',d:'Cast a line off the dock. Fish can be sold, and the quiet does wonders for the mood.',
-  out:{l:'Go fishing',dur:150,fx:{fun:16,social:3,energy:-6,hunger:-6},fish:1,mood:'fishing',wish:'fish'}},
+  out:{l:'Quick fishing trip',dur:150,fx:{fun:16,social:3,energy:-6,hunger:-6},fish:1,xp:{fishing:80},mood:'fishing',wish:'fish'}},
  park:{icon:'leaf',col:'#5fa64f',d:'Lawns, a fountain and a gazebo. Neighbors gather here, especially for the Sunday picnic.',
-  out:{l:'Hang out at the park',dur:120,fx:{fun:16,social:22},meet:1,mood:'parkDay',wish:'outing'}},
+  out:{l:'Quick visit',dur:120,fx:{fun:16,social:22},meet:1,mood:'parkDay',wish:'outing'}},
  cafe:{icon:'food',col:'#a86a3c',d:'Coffee, pastries and friendly chatter on Main Street.',
   out:{l:'Coffee and a pastry',dur:60,cost:12,fx:{hunger:30,energy:14,social:12},mood:'caffeinated',wish:'outing'}},
  library:{icon:'book',col:'#6b5aa6',d:'Quiet reading rooms and a Wednesday evening book club.',

@@ -27,9 +27,14 @@ generated town. It runs as a single self-contained web page.
 - **A procedural town.** Every new household gets its own town: streets, a lake, a park, a
   downtown and neighbors. Start on an empty lot, or in a starter home that comes furnished or
   unfurnished. Everything fits the $20,000 starting budget.
-- **Things to do in town.** Go fishing (six kinds of fish), visit the cafe, library, gym or
-  museum, drop by a neighbor's house, and catch the weekly events: book club, fishing derby,
-  farmers market and a park picnic.
+- **Things to do in town.** Travel to the lake or the park with some of the family and play
+  there yourself: fish off the dock (a Fishing skill, six kinds of fish), toss a coin in the
+  fountain, play chess, grill, and meet the townspeople who come and go. The house waits just
+  as you left it. Or send someone on a quick trip to the cafe, library, gym or museum, and
+  catch the weekly events: book club, fishing derby, farmers market and a park picnic.
+- **A town full of people.** Every house has a family, the same in every game. They have jobs,
+  fall in love, marry and move, and the weekly Gazette prints the news, yours included. Knock
+  on any door from the town map to meet them.
 - **Made for touch.** Press and hold anything for a tooltip, pinch to zoom, guided tours for the
   sample family (the Harts) and for new households.
 - **Plays on a PC too.** Hover for tooltips, right-drag to move the camera, scroll to zoom, click to
@@ -74,6 +79,7 @@ src/            the game, concatenated in order into one page by build.sh
   02_art.js       pixel art drawn in code: furniture, sims, portraits, icons
   03_world.js     the lot grid, walls, floors, rooms, placing objects
   03b_town.js     town generator, house designs, prices, places, events, fish
+  03c_folk.js     the townspeople, their daily lives, town news and the Gazette
   04_sim.js       sims: needs, actions, queues, pathfinding, moods, trips away
   04b_story.js    personality, lifelong dreams, life stories, getting to know people, keepsakes
   05_game.js      time, bills, seasons, saves, starting a household
@@ -83,6 +89,7 @@ src/            the game, concatenated in order into one page by build.sh
   07b_tips.js     press-and-hold tooltips
   07c_tut.js      guided tours and the home checklist
   07d_town.js     town map view, outings, moving house
+  07e_trip.js     trips to the lake and the park (community lots), fishing
   08_modes.js     buy and build tools, touch input, music player, sound effects
   08b_desktop.js  mouse and keyboard: hover, right-drag camera, strip scrolling, mouse wording
   09_main.js      start-up, frame loop, debug hook

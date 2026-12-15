@@ -17,7 +17,7 @@ function minuteTick(m){
  if(mm===0)hourTick(h,d);
  for(const s of G.people)if(s.onLot||s.away)refreshMoodlets(s);
  syncObjectStates();plantsTick();workSchedule(m);timersTick(m);
- if(m%10===0)spawnTick(m);
+ if(m%10===0){spawnTick(m);tripTick();}
  if(m%20===0)for(const s of household()){wishCheck(s);dreamCheck(s);}
  if(G.bills&&G.time>=G.bills.due){const late=Math.round(G.bills.amount*1.1);if(G.money>=late){G.money-=late;toast(`Bills were paid late with a 10% fee: ${money(late)}`,'coin');G.bills=null;UI.dirty=true;}else repo();}
 }
@@ -29,7 +29,9 @@ function syncObjectStates(){
 function hourTick(h,d){
  if(TOWN)for(const e of eventsOn(wday(G.time))){const p=TOWN.pois.find(q=>q.kind===e.poi);if(!p)continue;const go=G.mode==='live'&&!G.fresh?()=>TV.showPoi(e.poi):null;
   if(h===8&&e.from>8)toast(`Today: ${e.l} at ${p.name}, ${hr12(e.from)} to ${hr12(e.to)}.${go?' Tap to see it on the map.':''}`,'star',go);
-  if(h===e.from)toast(`The ${e.l.toLowerCase()} is starting at ${p.name}.${go?' Tap to go.':''}`,'star',go);}
+  if(h===e.from){if(G.trip&&G.trip.kind===e.poi){toast(`The ${e.l.toLowerCase()} is starting right here!`,'star');for(const s of household())if(s.onLot&&!s.away){addMood(s,e.bonus.mood||'picnic');wishEvent(s,'event');remember(s,`Went to the ${e.l.toLowerCase()} for the first time`,'star','ev:'+e.id);}}
+   else toast(`The ${e.l.toLowerCase()} is starting at ${p.name}.${go?' Tap to go.':''}`,'star',go);}}
+ if(h===8)gazetteDue();
  if(h===6)for(const s of household())if(s.reward('penny')&&s.onLot){earn(75,s);toast(`${s.first} found $75 on the porch`,'coin');}
  if(h===9&&wday(G.time)===0&&!G.bills){const amt=Math.round(110+lotValue()*.018);G.bills={amount:amt,due:G.time+3*1440};toast(`Bills arrived: ${money(amt)}. Pay at the mailbox or by phone.`,'coin');sfx('bad');}
  for(const s of household()){if(s.wishes.length<3&&G.time>=s.wishCD)addWish(s);}
@@ -42,6 +44,7 @@ function newDay(d){
   if(ns===3){for(const s of household())addMood(s,'firstSnow');let lost=0;for(const o of G.objects)if(o.def.plot&&o.state.crop){o.state={};lost++;}if(lost)toast('The first frost ended the garden season','gardening');}}
  const pr=[[.3,'rain'],[.1,'rain'],[.3,'rain'],[.55,'snow']][G.season];G.weather=chance(pr[0])?pr[1]:'clear';
  if(G.weather!=='clear')toast(G.weather==='rain'?'Rain is on the way today':'Snow is falling today',G.weather);
+ folkDay();pruneFolk();
  for(const k in G.rels){const r=G.rels[k];if(r.last&&G.time-r.last>1440*2){if(Math.abs(r.f)>10&&!r.married)r.f+=r.f>0?-1:1;}}
  for(const s of household())if(s.job)s.job.pending=null;
 }
@@ -70,7 +73,7 @@ function finishWork(s){const{C,L,pay:wage,start,end}=shiftOf(s);const j=s.job;co
  addMood(s,gain>=14?'goodWork':gain<6?'badWork':'goodWork',gain>=6&&gain<14?60:null);
  toast(`${s.first} is home from work: +${money(amt)}, performance ${gain>=0?'+':''}${gain}`,'job');
  if(j.perf>=100&&j.level<4){const need=PROMO[j.level+1];if(s.level(C.skill)>=need){j.level++;j.perf=35;const bonus=C.lv[j.level][1]*8;G.money+=bonus;addMood(s,'promoted');s.stats.peak=Math.max(s.stats.peak||0,j.level+1);wishCheck(s);
-   remember(s,j.level>=4?`Reached the top: ${C.lv[j.level][0]}`:`Promoted to ${C.lv[j.level][0]}`,'trophy');
+   remember(s,j.level>=4?`Reached the top: ${C.lv[j.level][0]}`:`Promoted to ${C.lv[j.level][0]}`,'trophy');townNews(j.level>=4?`${s.name} made it to the top: ${C.lv[j.level][0]}!`:`${s.name} was promoted to ${C.lv[j.level][0]}.`,'trophy',1);
    toast(`${s.first} was promoted to ${C.lv[j.level][0]}! Bonus ${money(bonus)}`,'trophy');sfx('promo');addParticle({type:'confetti',x:s.x,y:s.y-20,life:2});}
   else toast(`${s.first} needs ${SKILLS[C.skill].l} level ${need} to be promoted`,C.skill);}
  checkFired(s);for(const p of household())wishCheck(p);UI.dirty=true;}
@@ -98,8 +101,8 @@ function updateCars(dm){for(const c of G.cars){const sp=60*dm;
 
 // ---------- visitors ----------
 function neighbors(){return G.people.filter(p=>p.role==='neighbor');}
-function spawnTick(m){const h=(m%1440)/60;if(h<7||h>21)return;if(G.people.filter(p=>p.onLot&&p.visit).length>=5)return;
- if(chance(.16)){const c=neighbors().filter(p=>!p.onLot&&!p.away);if(c.length)spawnWalker(pick(c));}}
+function spawnTick(m){const h=(m%1440)/60;if(G.trip){tripSpawn(h);return;}if(h<7||h>21)return;if(G.people.filter(p=>p.onLot&&p.visit).length>=5)return;
+ if(chance(.16)){const p=townsperson();if(p)spawnWalker(p);}}
 function resetVisitor(p){p.queue.length=0;p.act=null;p.path=null;p.inObj=null;p.holdFor=null;p.away=null;for(const k of NEED_IDS)p.needs[k]=ri(55,88);p.moodlets=p.moodlets.filter(m=>m.until&&m.until>G.time);}
 function spawnWalker(p){resetVisitor(p);const left=chance(.5);p.onLot=true;p.place(left?0:MW-1,SIDEY);p.visit={kind:'walker',ex:left?MW-1:0};p.dir=left?'right':'left';}
 function spawnVisitor(p,kind,dur){resetVisitor(p);const left=chance(.5);p.onLot=true;p.place(left?0:MW-1,SIDEY);p.visit={kind:kind||'visitor',until:G.time+(dur||ri(150,280))};
@@ -113,7 +116,7 @@ function timersTick(m){const due=G.timers.filter(t=>t.at<=m);if(!due.length)retu
   if(t.type==='party'){G.party={until:G.time+240,host:t.host};const ppl=neighbors().filter(p=>!p.onLot).sort((a,b)=>(relPeek(b,personById(t.host))||{f:0}).f-(relPeek(a,personById(t.host))||{f:0}).f).slice(0,4);
    ppl.forEach((p,i)=>{spawnVisitor(p,'party',240);p.act.steps.unshift({k:'wait',min:i*4,pose:'idle'});});toast(`Guests are arriving for the party!`,'star');sfx('promo');G.timers.push({at:G.time+240,type:'partyEnd'});}
   if(t.type==='partyEnd'&&G.party){const guests=G.people.filter(p=>p.visit&&p.visit.kind==='party');const sc=guests.length?guests.reduce((a,p)=>a+(p.needs.fun+p.needs.social)/2,0)/guests.length:0;
-   const host=personById(G.party.host);if(sc>=55&&guests.length){for(const s of household())if(s.onLot)addMood(s,'party');if(host){wishEvent(host,'party');remember(host,'Threw a great party','star','party1');}toast('That was a great party!','star');sfx('promo');}else toast('The party fizzled out early','frown');
+   const host=personById(G.party.host);if(sc>=55&&guests.length){for(const s of household())if(s.onLot)addMood(s,'party');if(host){wishEvent(host,'party');remember(host,'Threw a great party','star','party1');townNews(`The ${host.last} household threw a party the whole street is still talking about.`,'star',1);}toast('That was a great party!','star');sfx('promo');}else toast('The party fizzled out early','frown');
    for(const p of guests)sendHome(p);G.party=null;}
  }}
 
@@ -178,8 +181,10 @@ const STARTER_FURN=[['fridge',7,5],['counter',8,5],['sink_k',9,5],['stove',10,5]
  ['mailbox',14,19],['streetlamp',3,19],['streetlamp',24,19]];
 function furnishStarter(outdoorOnly){for(const[t,x,y,o]of STARTER_FURN){if(outdoorOnly&&!isYardItem(t))continue;addObject(t,x,y,Object.assign({},o||{}));}for(const o of G.objects)o.bought=1;}
 function isYardItem(t){const d=CATALOG[t];return!!(d&&(d.c==='outdoor'||d.fixed));}
-function resetState(){TEXTS.length=0;PARTS.length=0;const tb=document.getElementById('toasts');if(tb)tb.innerHTML='';G.time=0;G.people=[];G.rels={};G.objects=[];G.items=[];G.inv=[];G.produce={};G.bills=null;G.timers=[];G.cars=[];G.party=null;G.stats={};G.day=0;G.fish={};G.ext=defaultExt();}
-function makeNeighbors(){for(const n of NEIGHBORS){const p=new Sim(Object.assign({},n,{role:'neighbor'}));p.skills={charisma:ri(50,400),[pick(SKILL_IDS)]:ri(100,900)};G.people.push(p);}}
+function resetState(){TEXTS.length=0;PARTS.length=0;const tb=document.getElementById('toasts');if(tb)tb.innerHTML='';G.time=0;G.people=[];G.rels={};G.objects=[];G.items=[];G.inv=[];G.produce={};G.bills=null;G.timers=[];G.cars=[];G.party=null;G.stats={};G.day=0;G.fish={};G.ext=defaultExt();G.trip=null;}
+// the classic neighbors each have a job that suits them
+const NB_JOBS=['culinary','sports','tech','music','arts','business','sports','tech'];
+function makeNeighbors(){NEIGHBORS.forEach((n,i)=>{const p=new Sim(Object.assign({},n,{role:'neighbor'}));p.skills={charisma:ri(50,400),[pick(SKILL_IDS)]:ri(100,900)};p.job={career:NB_JOBS[i],level:1+(i%2),perf:50};G.people.push(p);});}
 function startHousehold(defs,cash,startMin,opts){opts=opts||{};
  if(SLOT.fresh){SLOT.fresh=false;SLOT.use(SLOT.free());G.tut={done:{}};}SLOT.hold=false;
  resetState();G.time=startMin;G.day=dayOf(startMin);G.season=(G.seasonStart+Math.floor(G.day/7))%4;G.weather='clear';
@@ -223,10 +228,12 @@ const SLOT={cur:1,hold:false,fresh:false,
  remove(n){try{localStorage.removeItem(this.key(n));}catch(e){}},
  full(){return this.list().length>=MAX_SLOTS;}};
 const WP_KEYS=Object.keys(WALLPAPERS);
-function serialize(){return{v:1,savedAt:Date.now(),time:G.time,money:G.money,sel:G.sel,rels:G.rels,inv:G.inv,produce:G.produce,bills:G.bills,timers:G.timers,season:G.season,seasonStart:G.seasonStart,weather:G.weather,
+function serializeRaw(){return{v:1,savedAt:Date.now(),time:G.time,money:G.money,sel:G.sel,rels:G.rels,inv:G.inv,produce:G.produce,bills:G.bills,timers:G.timers,season:G.season,seasonStart:G.seasonStart,weather:G.weather,
  freeWill:G.freeWill,settings:G.settings,stats:G.stats,day:G.day,uid:UID,party:G.party,lot:G.lot,fresh:G.fresh,tut:G.tut,town:G.town,home:G.home,fish:G.fish,ext:G.ext,
- people:G.people.map(p=>p.save()),objects:G.objects.map(o=>({id:o.id,type:o.type,x:o.x,y:o.y,rot:o.rot,variant:o.variant,state:o.state,price:o.price})),items:G.items,
+ people:G.people.filter(keepPerson).map(p=>p.save()),objects:G.objects.map(o=>({id:o.id,type:o.type,x:o.x,y:o.y,rot:o.rot,variant:o.variant,state:o.state,price:o.price})),items:G.items,
  map:{f:W.floor.map(f=>FCODE_R[f]||'.').join(''),w:Array.from(W.wt).join(''),p:W.wp.map(p=>String.fromCharCode(97+Math.max(0,WP_KEYS.indexOf(p)))).join('')}};}
+// out at the lake or the park: the save keeps the home lot and everyone at home
+function serialize(){return tripSave(serializeRaw());}
 function loadGame(d){
  resetState();Object.assign(G,{time:d.time,money:d.money,sel:d.sel,rels:d.rels||{},inv:d.inv||[],produce:d.produce||{},bills:d.bills||null,timers:d.timers||[],season:d.season||0,seasonStart:d.seasonStart!=null?d.seasonStart:2,
   weather:d.weather||'clear',freeWill:d.freeWill||'full',settings:Object.assign({music:true,sfx:true,smooth:true},d.settings||{}),stats:d.stats||{},day:d.day!=null?d.day:dayOf(d.time),party:null,lot:d.lot||'cottage',fresh:!!d.fresh,tut:d.tut||{done:{harts:1}},town:d.town||{seed:2611},home:d.home||null,fish:d.fish||{},ext:Object.assign(defaultExt(),d.ext||{})});

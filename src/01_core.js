@@ -28,7 +28,7 @@ const NEEDS=[
  {id:'hunger',l:'Hunger',decay:5.4},{id:'energy',l:'Energy',decay:4.6},{id:'bladder',l:'Bladder',decay:7.2},
  {id:'hygiene',l:'Hygiene',decay:3.6},{id:'fun',l:'Fun',decay:4.8},{id:'social',l:'Social',decay:3.6}];
 const NEED_IDS=NEEDS.map(n=>n.id);
-const SKILLS={cooking:{l:'Cooking'},logic:{l:'Logic'},fitness:{l:'Fitness'},charisma:{l:'Charisma'},painting:{l:'Painting'},guitar:{l:'Guitar'},gardening:{l:'Gardening'}};
+const SKILLS={cooking:{l:'Cooking'},logic:{l:'Logic'},fitness:{l:'Fitness'},charisma:{l:'Charisma'},painting:{l:'Painting'},guitar:{l:'Guitar'},gardening:{l:'Gardening'},fishing:{l:'Fishing'}};
 const SKILL_IDS=Object.keys(SKILLS);
 const SKILL_XP=[0,120,300,560,900,1350,1900,2600,3450,4450,5600];
 const lvlOf=xp=>{let l=0;while(l<10&&xp>=SKILL_XP[l+1])l++;return l;};
@@ -81,7 +81,7 @@ const MOODLETS={
  harvest:{l:'Bountiful Harvest',i:'gardening',v:12,dur:240},crowd:{l:'Crowd Pleaser',i:'note',v:15,dur:240},
  repo:{l:'Repossessed',i:'frown',v:-15,dur:480},starry:{l:'Starry Eyed',i:'star',v:10,dur:180},
  warm:{l:'Toasty Warm',i:'fire',v:8,dur:120},
- fishing:{l:'Gone Fishing',i:'fish',v:12,dur:240},bigCatch:{l:'The Big One',i:'fish',v:25,dur:480},derby:{l:'Derby Day',i:'trophy',v:16,dur:300},
+ fishing:{l:'Gone Fishing',i:'fish',v:12,dur:240},madeWish:{l:'Made a Wish',i:'star',v:6,dur:480},bigCatch:{l:'The Big One',i:'fish',v:25,dur:480},derby:{l:'Derby Day',i:'trophy',v:16,dur:300},
  parkDay:{l:'Fresh Air',i:'tree',v:12,dur:240},picnic:{l:'Neighborhood Picnic',i:'people',v:20,dur:360},visited:{l:'Good Company',i:'people',v:14,dur:240},marketDay:{l:'Market Day',i:'gardening',v:10,dur:240},
  lovesIt:{l:'Doing What They Love',i:'heart',v:10,dur:180},hatesIt:{l:'Not My Thing',i:'frown',v:-8,dur:120},favFood:{l:'Favorite Food',i:'food',v:12,dur:240},
  favSeason:{l:'Favorite Season',i:'leaf',v:6},favColor:{l:'Wearing Their Color',i:'smile',v:4},dreamStep:{l:'A Step Closer',i:'star',v:15,dur:480},dreamDone:{l:'Dream Come True',i:'trophy',v:30,dur:4320},
@@ -199,10 +199,13 @@ const CATALOG={
  // keepsakes: given by life moments, never sold, kept in the inventory when put away (state.memo says what they remember)
  photo_wedding:{n:'Wedding Photo',c:null,p:0,w:1,h:1,wall:1,decor:2,keep:1},
  fish_mount:{n:'Mounted Golden Carp',c:null,p:0,w:1,h:1,wall:1,decor:2,keep:1},
+ fish_spot:{n:'Fishing Spot',c:null,p:0,w:1,h:1,turn:4,fixed:1,acts:['fish']},
+ fountain:{n:'Wishing Fountain',c:null,p:0,w:2,h:2,fixed:1,decor:3,acts:['wishCoin']},
+ snack_cart:{n:'Snack Cart',c:null,p:0,w:2,h:1,fixed:1,acts:['cartSnack']},
  trophy_dream:{n:'Dream Trophy',c:null,p:0,w:1,h:1,decor:3,keep:1},
 };
 const FLOORS={
- grass:{out:1},air:{out:1,air:1},path:{out:1,l:'Stone Path',p:4},dirt:{out:1},side:{out:1},road:{out:1},
+ grass:{out:1},air:{out:1,air:1},water:{out:1,wet:1},dock:{out:1},sand:{out:1},path:{out:1,l:'Stone Path',p:4},dirt:{out:1},side:{out:1},road:{out:1},
  wood:{l:'Oak Planks',p:6,c:['#c08a55','#b07b48','#cc9862']},
  walnut:{l:'Walnut Planks',p:8,c:['#7a5238','#6b4630','#87603f']},
  check:{l:'Checker Tile',p:7,c:['#f1e9dc','#86b0a8']},
@@ -212,7 +215,7 @@ const FLOORS={
  rosecarpet:{l:'Rose Carpet',p:5,c:['#c08a92']},
  marble:{l:'Marble',p:14,c:['#f2efea','#d9d4cc']},
 };
-const FCODE={'x':'air','.':'grass','p':'path','d':'dirt','s':'side','r':'road','w':'wood','n':'walnut','k':'check','b':'white','c':'carpet','u':'bluecarpet','o':'rosecarpet','m':'marble'};
+const FCODE={'x':'air','.':'grass','p':'path','d':'dirt','s':'side','r':'road','w':'wood','n':'walnut','k':'check','b':'white','c':'carpet','u':'bluecarpet','o':'rosecarpet','m':'marble','q':'water','j':'dock','y':'sand'};
 const FCODE_R=Object.fromEntries(Object.entries(FCODE).map(([k,v])=>[v,k]));
 const WALLPAPERS={
  cream:{l:'Cream Paint',c:'#efe3c8',c2:'#e4d6b8',pat:'plain'},
