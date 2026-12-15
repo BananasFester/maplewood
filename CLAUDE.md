@@ -80,7 +80,11 @@ together and the rules that keep it working.
   back window. A room's level (`roomLevel`: Plain, Cozy, Lovely, Stunning) comes from its decor for its
   size and gives the cozy, lovely or stunning mood. Luxury items give `finerThings` or `pampered` when
   used (`homeTouch`). Pay rises steeply up the ladder (`PAY_STEP`), and reaching the fourth level
-  gives the career's gift (`CAREER_GIFT`, a keepsake). Floors are saved by one letter (`FCODE`), so a
+  gives the career's gift (`CAREER_GIFT`, a keepsake). Careers start slow and go as fast as the player
+  pushes them: `workGain` (`05_game.js`) adds up mood, skill beyond the next promotion's need and
+  preparing for work (`s.job.prep`, from a desk or computer), and `WORK_PACE` makes each level slower.
+  Coasting reaches the top in about 50 workdays, a hard worker in about 24 (an adult has about 30);
+  `tests/home_design.py` checks this. Floors are saved by one letter (`FCODE`), so a
   new floor needs an unused letter. Wallpapers are saved by their place in `WALLPAPERS`, so new ones go
   at the end.
 - People have a body type, `app.body` ('f' or 'm'). Older saves and generated townsfolk have

@@ -66,13 +66,23 @@ function boardCarpool(s){const{start,end}=shiftOf(s);const d=dayOf(G.time),j=s.j
  const until=d*1440+end*60;goOffLot(s,'work',0);s.away={kind:'work',until,start:G.time,evAt:G.time+ri(60,Math.max(90,(end-start)*60-60)),mood0:moodScore(s)};
  carDepart(s.id);if(G.sel===s.id)selectNextSim();UI.dirty=true;}
 function workTick(s,dm){const a=s.away;if(!a.evDone&&G.time>=a.evAt){a.evDone=1;if(chance(.45))UI.workEvent(s,pick(WORK_EVENTS));}}
+// Work performance starts slow and rises as fast as the player pushes it: a good mood, preparing the day before and
+// skills built ahead all add up, and each rung up the ladder takes longer than the last (WORK_PACE).
+const WORK_PACE=[1,.85,.7,.55,.55];
+function prepOf(j){const p=j&&j.prep;return p==null?null:typeof p==='number'?{d:p,g:3}:p;}
+function workGain(s,m){const C=CAREERS[s.job.career],j=s.job,why=[];let g=2+clamp(m,-30,80)/12;if(m>=45)why.push('in a great mood');
+ const need=PROMO[Math.min(4,j.level+1)],ahead=s.level(C.skill)-need;if(ahead>=0){g+=Math.min(5,1+ahead*1.5);if(ahead>=1)why.push('skilled');}
+ const p=prepOf(j);if(p&&p.d>=dayOf(G.time)-1){g+=p.g;why.push('prepared');}j.prep=null;
+ if(s.has('workaholic'))g+=3;g*=WORK_PACE[j.level]||.55;
+ let low=0;for(const n of NEED_IDS)if(s.needs[n]<15)low++;if(low){g-=3*low;why.unshift('worn out');}
+ if(g>0&&s.reward('office'))g*=1.3;const ord=['worn out','prepared','in a great mood','skilled'];return{g:Math.round(clamp(g,-15,30)),why:why.sort((x,y)=>ord.indexOf(x)-ord.indexOf(y)).slice(0,2)};}
 function finishWork(s){const{C,L,pay:wage,start,end}=shiftOf(s);const j=s.job;const hours=end-start;const amt=Math.round(wage*hours);
- const m=(moodScore(s)+(s.away.mood0||0))/2;let gain=10+m/6+(s.level(C.skill)>=PROMO[Math.min(4,j.level+1)]?3:0)+(s.has('workaholic')?4:0);
- for(const n of NEED_IDS)if(s.needs[n]<15)gain-=3;if(s.reward('office'))gain*=1.3;gain=Math.round(clamp(gain,-15,30));
+ const m=(moodScore(s)+(s.away.mood0||0))/2;const wg=workGain(s,m),gain=wg.g;
  j.perf=clamp(j.perf+gain,0,100);j.days=(j.days||0)+1;
  returnToLot(s,CURB.x,SIDEY);spawnCar('dropoff',s.id);G.money+=amt;sfx('cash');fxText(s.x,s.y-30,'+'+money(amt),'#9fe870');
  addMood(s,gain>=14?'goodWork':gain<6?'badWork':'goodWork',gain>=6&&gain<14?60:null);
- toast(`${s.first} is home from work: +${money(amt)}, performance ${gain>=0?'+':''}${gain}`,'job');
+ const hint=gain<6&&!wg.why.includes('prepared')&&(s.stats.workHint||0)<3&&j.perf<100?(bump(s,'workHint'),' A good mood and preparing at a desk help.'):'';
+ toast(`${s.first} is home from work: +${money(amt)}, performance ${gain>=0?'+':''}${gain}${wg.why.length?' ('+wg.why.join(', ')+')':''}.${hint}`,'job');
  if(j.perf>=100&&j.level<4){const need=PROMO[j.level+1];if(s.level(C.skill)>=need){j.level++;j.perf=35;const bonus=C.lv[j.level][1]*8;G.money+=bonus;addMood(s,'promoted');s.stats.peak=Math.max(s.stats.peak||0,j.level+1);wishCheck(s);
    remember(s,j.level>=4?`Reached the top: ${C.lv[j.level][0]}`:`Promoted to ${C.lv[j.level][0]}`,'trophy');townNews(j.level>=4?`${s.name} made it to the top: ${C.lv[j.level][0]}!`:`${s.name} was promoted to ${C.lv[j.level][0]}.`,'trophy',1);
    toast(`${s.first} was promoted to ${C.lv[j.level][0]}! Bonus ${money(bonus)}`,'trophy');sfx('promo');addParticle({type:'confetti',x:s.x,y:s.y-20,life:2});careerGift(s);}
@@ -81,7 +91,7 @@ function finishWork(s){const{C,L,pay:wage,start,end}=shiftOf(s);const j=s.job;co
 function checkFired(s){const j=s.job;if(!j)return;if(j.perf<=0){if(j.warned){toast(`${s.first} was fired from ${CAREERS[j.career].l}`,'frown');addMood(s,'fired');remember(s,`Lost the job as ${CAREERS[j.career].lv[j.level][0]}`,'frown');s.job=null;sfx('bad');}else{j.warned=1;j.perf=10;toast(`${s.first}'s boss is not happy. One more slip and they're out.`,'frown');}}else if(j.perf>30)j.warned=0;}
 function applyWorkChoice(s,ch){const C=CAREERS[s.job?s.job.career:'tech'];let fx;
  if(typeof ch[1]==='string'||typeof ch[1]==='number'){let p;if(typeof ch[1]==='number')p=ch[1];else{const k=ch[1]==='$'?C.skill:ch[1];p=clamp(.3+s.level(k)*.07+(moodLevel(moodScore(s)).id>=3?.1:0),.1,.95);}fx=chance(p)?ch[2]:ch[3];fx=Object.assign({},fx,{ok:fx===ch[2]});}else fx=ch[1];
- if(fx.perf&&s.job)s.job.perf=clamp(s.job.perf+fx.perf*(s.reward('office')?1.3:1),0,100);
+ if(fx.perf&&s.job){fx=Object.assign({},fx,{perf:fx.perf>0?Math.max(1,Math.round(fx.perf*(WORK_PACE[s.job.level]||.55)*(s.reward('office')?1.3:1))):fx.perf});s.job.perf=clamp(s.job.perf+fx.perf,0,100);}
  for(const n of NEED_IDS)if(fx[n])s.needs[n]=clamp(s.needs[n]+fx[n],0,100);
  if(fx.money){G.money+=fx.money;}if(fx.mood)addMood(s,fx.mood);if(fx.xp)gainXP(s,C.skill,fx.xp);
  const parts=[];if(fx.perf)parts.push(`performance ${fx.perf>0?'+':''}${fx.perf}`);if(fx.money)parts.push((fx.money>0?'+':'-')+money(Math.abs(fx.money)));if(fx.xp)parts.push(`+${SKILLS[C.skill].l} practice`);

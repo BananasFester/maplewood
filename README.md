@@ -37,6 +37,9 @@ generated town. It runs as a single self-contained web page.
   Stunning and lifts everyone's mood, a spa shower or a hot tub for two pampers, and a library or a
   grand piano teaches skills faster. Top jobs pay about ten times a starting wage, and the fourth
   rung of each career comes with a one of a kind gift from work.
+- **A career at your own pace.** Life starts modest. Work goes better with a good mood, skills built
+  ahead and a night of preparing at a desk, so a hard worker climbs about twice as fast as someone
+  coasting, and each rung up takes a little longer than the last.
 - **A procedural town.** Every new household gets its own town: streets, a lake, a park, a
   downtown and neighbors. Start on an empty lot, or in a starter home that comes furnished or
   unfurnished. Everything fits the $20,000 starting budget.

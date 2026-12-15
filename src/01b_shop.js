@@ -92,7 +92,7 @@ Object.assign(CATALOG,{
  fountain_garden:{n:'Tiered Garden Fountain',c:'outdoor',p:3800,w:2,h:2,decor:5,out:1,acts:['wishCoin']},
  hot_tub:{n:'Cedar Hot Tub',c:'outdoor',p:9500,w:2,h:2,decor:4,acts:['soak']},
  // ---- career rewards: given at the fourth level of a career, kept for good (never sold) ----
- holo_desk:{n:'Hologram Workstation',c:null,p:0,w:1,h:1,turn:4,pc:1,fun:44,q:2,decor:3,keep:1,acts:['playGames','browse','chatOnline','freelance','study','findJob']},
+ holo_desk:{n:'Hologram Workstation',c:null,p:0,w:1,h:1,turn:4,pc:1,fun:44,q:2,decor:3,keep:1,acts:['playGames','browse','chatOnline','freelance','study','findJob','prepWork']},
  stove_gold:{n:"Golden Chef's Range",c:null,p:0,w:1,h:1,turn:4,stove:1,q:3,decor:3,keep:1,acts:['cook']},
  globe_bar:{n:'Executive Globe Bar',c:null,p:0,w:1,h:1,decor:3,keep:1,acts:['globeBar']},
  trophy_case:{n:'Hall of Fame Case',c:null,p:0,w:1,h:1,turn:4,decor:5,keep:1,acts:['admireArt']},

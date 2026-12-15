@@ -89,11 +89,14 @@ async def main():
 
         # 7. a desk for work, a toy chest for kids
         r = await ev("""(()=>{const j=household()[0];clearQueue(j,true);j.job={career:'tech',level:1,perf:40,days:2};const d=addObject('desk_exec',10,6,{rot:0});refreshWorld();
-            const p0=j.job.perf;enqueue(j,ACTS.prepWork.build(j,d));for(let i=0;i<80;i++)gameStep(1);const again=ACTS.prepWork.avail(j);
+            enqueue(j,ACTS.prepWork.build(j,d));for(let i=0;i<80;i++)gameStep(1);const again=ACTS.prepWork.avail(j),ready=JSON.stringify(j.job.prep);
+            const p0=j.job.perf;j.onLot=false;j.away={kind:'work',until:G.time,mood0:moodScore(j)};finishWork(j);const said=[...document.querySelectorAll('.toast')].map(t=>t.innerText).find(t=>t.includes('home from work'));
             const tb=addObject('toy_box',13,9,{rot:0});refreshWorld();const kid=makeBaby([j],'Hart','child','f');kid.place(12,10);G.people.push(kid);
             const kidSees=ageOK(kid,'playToys'),grownSees=ageOK(j,'playToys');G.people=G.people.filter(p=>p!==kid);removeObject(tb);removeObject(d);refreshWorld();
-            return {perf:[p0,j.job.perf],again,kidSees,grownSees};})()""")
+            return {ready,perf:[p0,j.job.perf],said,again,kidSees,grownSees,pcPrep:CATALOG.pc.acts.includes('prepWork')};})()""")
         print('desk and toys', json.dumps(r))
+
+        assert 'prepared' in (r['said'] or '')
 
         # 8. the career gift at the fourth level
         r = await ev("""(()=>{const j=household()[0];j.job={career:'tech',level:2,perf:100,days:20};j.skills.logic=SKILL_XP[8];j.onLot=false;j.away={kind:'work',until:G.time,mood0:60};finishWork(j);
@@ -102,6 +105,21 @@ async def main():
         assert r['gift']
         await pg.wait_for_timeout(300); await pg.screenshot(path=S+'hd_gift.png')
         await ev("UI.mq=[];UI.closeModal();true")
+
+        # 7b. the pace of a career: slow when coasting, quick with effort (workdays to each promotion, averaged)
+        r = await ev("""(()=>{MOODLETS._t={l:'t',v:0};const out={};const s=household()[0];const keep=JSON.stringify(s.job);
+            for(const[name,m,prep,ahead]of[['coasting',15,0,0],['hard worker',50,3,2]]){const runs=[];for(let r=0;r<25;r++){s.job={career:'tech',level:0,perf:40,days:0};const per=[];let n=0;
+             while(s.job.level<4&&n<300){n++;for(const k of NEED_IDS)s.needs[k]=80;s.moodlets=[{id:'_t',until:0}];MOODLETS._t.v=m;s.skills.logic=SKILL_XP[Math.min(10,PROMO[Math.min(4,s.job.level+1)]+ahead)];
+              if(prep)s.job.prep={d:dayOf(G.time),g:prep};if(Math.random()<.45)applyWorkChoice(s,WORK_EVENTS[Math.floor(Math.random()*WORK_EVENTS.length)].a);
+              const lv=s.job.level;s.onLot=false;s.away={kind:'work',until:G.time,mood0:m};finishWork(s);if(s.job.level>lv)per.push(n);}runs.push(per);}
+             out[name]=[0,1,2,3].map(i=>Math.round(runs.reduce((a,p)=>a+(p[i]||300),0)/runs.length));}
+            s.job=JSON.parse(keep);s.moodlets=[];delete MOODLETS._t;UI.mq=[];UI.closeModal();return out;})()""")
+        print('career pace (workdays to levels 2, 3, 4, 5)', json.dumps(r))
+        assert r['hard worker'][3] <= 30 < r['coasting'][3] and r['coasting'][0] >= 7
+
+        await ev("(()=>{const j=household()[0];j.job={career:'tech',level:1,perf:62,days:6,prep:{d:dayOf(G.time),g:3}};selectSim(j);UI.open=true;$('#sx').classList.remove('hidden');UI.tab='job';UI.dirty=true;UI.layout();return true;})()")
+        await pg.wait_for_timeout(500); await pg.screenshot(path=S+'hd_career.png')
+        await ev("UI.open=false;$('#sx').classList.add('hidden');UI.dirty=true;UI.layout();true")
 
         # 9. the shop: sort, filter, badges, home value; wallpaper prices
         await ev("(()=>{G.money=1500;UI.setMode('buy');BB.cat='seating';BB.sort='high';BB.afford=false;BB.renderBuy();return true;})()"); await pg.wait_for_timeout(500)
